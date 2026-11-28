@@ -157,6 +157,16 @@ static inline void write_sstatus(uint64 val) {
     __asm__ volatile("csrw sstatus, %0" : : "r"(val));
 }
 
+static inline uint64 read_stval() {
+    uint64 val;
+    __asm__ volatile("csrr %0, stval" : "=r"(val));
+    return val;
+}
+
+static inline void write_stval(uint64 val) {
+    __asm__ volatile("csrw stval, %0" : : "r"(val));
+}
+
 /**
  * I used the xv6 textbook for these again. The definitions below are to
  * use the hardware clock of risc-v.
