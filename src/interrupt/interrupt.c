@@ -7,7 +7,8 @@ void interrupts_init() {
     interrupt_handler_table[1] = handler_clock;
     interrupt_handler_table[2] = handler_page_fault;
     write_stvec((uint64) dispatch_interrupt);
-    write_sstatus(SSTATUS_SIE);
+    // Moved at the end of the init sequence in kernel.c
+    // write_sstatus(SSTATUS_SIE);
 }
 
 /**
