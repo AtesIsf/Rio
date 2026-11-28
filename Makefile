@@ -20,7 +20,10 @@ ASM_OBJS      := $(patsubst src/%.s,$(BIN_DIR)/%.o,$(ASM_SRCS))
 OBJS          := $(ASM_OBJS) $(C_OBJS)
 
 TEST_SRCS     := $(shell find test -name '*.c' 2>/dev/null)
-TEST_OBJS     := $(ASM_OBJS) $(filter-out $(BIN_DIR)/core/main.o,$(C_OBJS)) $(patsubst test/%.c,$(BIN_DIR)/test/%.o,$(TEST_SRCS))
+# test/init.c replaces the real init process in the test build
+TEST_OBJS     := $(ASM_OBJS) \
+                 $(filter-out $(BIN_DIR)/user/init.o,$(C_OBJS)) \
+                 $(patsubst test/%.c,$(BIN_DIR)/test/%.o,$(TEST_SRCS))
 
 .PHONY: all build run test test-build clean \
         docker-image podman-image docker-run podman-run \
