@@ -1,8 +1,8 @@
 #include "check.h"
 
-#define A 61
-#define B 62
-#define C 63
+static constexpr pid A = 61;
+static constexpr pid B = 62;
+static constexpr pid C = 63;
 
 static void drain(struct LobbyEntry *h) {
     pid id;

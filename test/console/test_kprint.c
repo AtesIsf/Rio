@@ -2,13 +2,13 @@
 
 // 16550 registers; loopback (MCR bit 4) routes TX bytes back into RX
 #define UART(off) (*(volatile unsigned char *) (UART_ADDR + (off)))
-#define FCR 2
-#define MCR 4
-#define LSR 5
-#define FIFO_ON_RESET 0x07
-#define LOOPBACK 0x10
-#define DATA_READY 0x01
-#define FIFO_LEN 16
+static constexpr int32 FCR = 2;
+static constexpr int32 MCR = 4;
+static constexpr int32 LSR = 5;
+static constexpr uint8 FIFO_ON_RESET = 0x07;
+static constexpr uint8 LOOPBACK = 0x10;
+static constexpr uint8 DATA_READY = 0x01;
+static constexpr int32 FIFO_LEN = 16;
 
 static intmask cap_begin(void) {
     intmask mask = interrupt_save();

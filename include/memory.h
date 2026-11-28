@@ -31,10 +31,10 @@
  */
 
 // The kernel memory starts from here due to QEMU'S ROM
-#define KERNEL_BASE (0x80000000L)
+static constexpr uint64 KERNEL_BASE = 0x80000000;
 
 // QEMU defaults to 128 MB of RAM
-#define RAM_END (KERNEL_BASE + RAM_SIZE)
+static constexpr uint64 RAM_END = KERNEL_BASE + RAM_SIZE;
 
 /* helper macros */
 #define PAGE_ROUND_UP(x)  (((x) + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1))

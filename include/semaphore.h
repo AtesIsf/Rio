@@ -13,7 +13,7 @@
 
 /* struct and definitions */
 
-#define SEMQUEUE_NULL (-1)
+static constexpr pid SEMQUEUE_NULL = -1;
 
 enum sem_state : uint8 {
     SEM_FREE = 0,

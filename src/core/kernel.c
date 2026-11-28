@@ -14,7 +14,6 @@
 void __kentry(void) {
     mem_init();
     interrupts_init();
-
     vm_init();
     process_table_init();
     lobby_init();

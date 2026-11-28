@@ -75,7 +75,6 @@ void kernel_vm_init() {
     }
 
     // TODO: trampoline??
-    // TODO: proc_map_stacks()??
 }
 
 /**

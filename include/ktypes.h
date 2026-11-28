@@ -43,7 +43,7 @@ typedef uint64 intmask;
 
 // process exit codes constants
 typedef int8 status_code;
-#define OK (0)
-#define ERR (-1)
+static constexpr status_code OK = 0;
+static constexpr status_code ERR = -1;
 
 #endif

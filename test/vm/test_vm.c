@@ -5,7 +5,7 @@ extern byte text_end; // provided by linker
 // distinct VPN[2], VPN[1], VPN[0] (3, 5, 7) expose level mix-ups
 #define VA ((byte *) ((3UL << 30) | (5UL << 21) | (7UL << 12)))
 #define PA ((byte *) 0x87654000UL) // any aligned PA; test tables are inert
-#define PERM (PTE_V | PTE_R | PTE_W | PTE_X | PTE_U)
+static constexpr uint64 PERM = PTE_V | PTE_R | PTE_W | PTE_X | PTE_U;
 
 // zeroed table; stays nullptr if kalloc fails (kmemset rejects nullptr)
 static pte_t *new_root(void) {

@@ -16,7 +16,8 @@ extern pid curr_pid;
 typedef status_code process;
 typedef status_code syscall;
 
-#define PROC_NOSEM (-1) // for empty sem_id in the process table
+// for empty sem_id in the process table
+static constexpr sem PROC_NOSEM = -1;
 
 // process states
 enum proc_state : uint8 {

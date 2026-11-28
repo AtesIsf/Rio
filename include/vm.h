@@ -2,6 +2,7 @@
 #define VM_H
 
 #include <ktypes.h>
+#include <hardwaredef.h>
 
 /* RIO uses SV-39 paging -- bottom 39 bits are used for virtual addresses */
 /* RISC-V also has other types of paging for bigger pages such as SV-48 */
@@ -9,20 +10,18 @@
 
 typedef uint64 pte_t;
 
-#ifndef PAGE_SIZE // should be defined in hardwaredef.h
-#define PAGE_SIZE (4096)
-#endif
-
-#define MAX_VIRT_ADDR (1L << (9 + 9 + 9 + 12 - 1))
+// 0x4000000000
+static constexpr uint64 MAX_VIRT_ADDR = 1UL << (9 + 9 + 9 + 12 - 1);
+#define VIRT_HEAP_START ()
 
 /* PTE flags */
-enum pte_flag : uint64 {
-    PTE_V = 1UL << 0, // valid
-    PTE_R = 1UL << 1, // readable
-    PTE_W = 1UL << 2, // writeable
-    PTE_X = 1UL << 3, // CPU views the content as executable instructions
-    PTE_U = 1UL << 4  // Can user space instructions access this?
-};
+static constexpr uint64 PTE_V = 1UL << 0; // valid
+static constexpr uint64 PTE_R = 1UL << 1; // readable
+static constexpr uint64 PTE_W = 1UL << 2; // writeable
+static constexpr uint64 PTE_X = 1UL << 3; // executable
+static constexpr uint64 PTE_U = 1UL << 4; // user-space accessible
+
+/* function declerations */
 
 void vm_init();
 

@@ -17,7 +17,7 @@ struct LobbyEntry {
     uint64 delta; // irrelevant for semaphores, so can modify this freely
 };
 
-#define LOBBY_NULL (-1)
+static constexpr pid LOBBY_NULL = -1;
 
 void lobby_init();
 

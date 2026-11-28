@@ -9,16 +9,17 @@
  */
 
 
-#define PAGE_SIZE (4096) // assume 4 KiB page size
-#define RAM_SIZE (128 * 1024 * 1024) // QEMU gives 128 MB RAM by default
+static constexpr uint64 PAGE_SIZE = 4096; // assume 4 KiB page size
+// QEMU gives 128 MB of RAM by default
+static constexpr uint64 RAM_SIZE = 128 * 1024 * 1024;
 
 /* qemu virt devices */
 
 #define UART_ADDR ((byte *) 0x10000000) 
-#define UART_IRQ (10)
+static constexpr uint32 UART_IRQ = 10;
 
 #define VIRTIO_ADDR ((byte *) 0x10001000)
-#define VIRTIO_IRQ (1)
+static constexpr uint32 VIRTIO_IRQ = 1;
 
 #define PLIC_ADDR            ((byte *) 0x0c000000L)
 #define PLIC_PRIORITY        ((uint64) PLIC + 0x0)
@@ -29,11 +30,8 @@
 
 // QEMU finisher: exit status is value >> 16, so failure needs bit 16 set
 #define FINISHER ((volatile uint32 *) 0x100000)
-#define FINISH_PASS (0x5555)
-#define FINISH_FAIL ((1 << 16) | 0x3333)
-
-// on first run, interrupts are enabled and the function returns to s-mode
-#define INITIAL_PROCESS_SSTATUS (SSTATUS_SIE | SSTATUS_SPP)
+static constexpr uint32 FINISH_PASS = 0x5555;
+static constexpr uint32 FINISH_FAIL = (1U << 16) | 0x3333;
 
 // Inspired by xv6-riscv. It defines the 64-bit registers for context switches
 struct Context {
@@ -80,20 +78,34 @@ struct Context {
  * interrupts until the kernel sets the SIE. The SPP bit (Supervisor Previous
  * Priviledge) indicates whether the interrupt came from User mode or
  * Supervisor mode, and controls to what mode sret returns to.
+ *
+ * **stval**: the address involved with the fault
  */
 
 /* definitions from xv6 */
-#define SSTATUS_SPP  (1L << 8) // Previous mode, 1 = Supervisor, 0 = User
-#define SSTATUS_SPIE (1L << 5) // Supervisor Previous Interrupt Enable
-#define SSTATUS_UPIE (1L << 4) // User Previous Interrupt Enable
-#define SSTATUS_SIE  (1L << 1) // Supervisor Interrupt Enable
-#define SSTATUS_UIE  (1L << 0) // User Interrupt Enable
+// Previous mode, 1 = Supervisor, 0 = User
+static constexpr uint64 SSTATUS_SPP  = 1UL << 8;
+// Supervisor Previous Interrupt Enable
+static constexpr uint64 SSTATUS_SPIE = 1UL << 5;
+// User Previous Interrupt Enable
+static constexpr uint64 SSTATUS_UPIE = 1UL << 4;
+// Supervisor Interrupt Enable
+static constexpr uint64 SSTATUS_SIE  = 1UL << 1;
+// User Interrupt Enable
+static constexpr uint64 SSTATUS_UIE  = 1UL << 0;
+
+// on first run, interrupts are enabled and the function returns to s-mode
+static constexpr uint64 INITIAL_PROCESS_SSTATUS = SSTATUS_SIE | SSTATUS_SPP;
 
 /* scause Definitions, from page 71 of the Priviledged ISA pdf */
-#define SCAUSE_SOFTWARE (0x8000000000000001L) // Supervisor software interrupt
-#define SCAUSE_TIMER    (0x8000000000000005L) // Supervisor timer interrupt
-#define SCAUSE_EXTERNAL (0x8000000000000009L) // Supervisor external interrupt
-#define SCAUSE_PG_FAULT (15L) // Supervisor external interrupt
+// Supervisor software interrupt
+static constexpr uint64 SCAUSE_SOFTWARE = 0x8000000000000001UL;
+// Supervisor timer interrupt
+static constexpr uint64 SCAUSE_TIMER    = 0x8000000000000005UL;
+// Supervisor external interrupt
+static constexpr uint64 SCAUSE_EXTERNAL = 0x8000000000000009UL;
+// Supervisor external interrupt
+static constexpr uint64 SCAUSE_PG_FAULT = 15;
 
 static inline uint64 read_stvec() {
     uint64 val;

@@ -19,7 +19,7 @@ static void fills_exact_range(void) {
         ok &= kmemset(p, 0x5A, PAGE_SIZE) == OK;
         ok &= kmemset(p + 1, 0xA5, PAGE_SIZE - 2) == OK;
         ok &= p[0] == 0x5A && p[PAGE_SIZE - 1] == 0x5A;
-        for (int32 i = 1; i < PAGE_SIZE - 1; i++) {
+        for (uint64 i = 1; i < PAGE_SIZE - 1; i++) {
             ok &= p[i] == 0xA5;
         }
     }
