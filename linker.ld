@@ -66,9 +66,6 @@ SECTIONS {
 	PROVIDE(urodata_lma = LOADADDR(.urodata));
 	PROVIDE(udata_lma = LOADADDR(.udata));
 
-	/* user heap starts here (virtual) */
-	PROVIDE(uimage_end = udata_end);
-
 	/* first physical byte after everything loaded; kalloc starts above it */
 	PROVIDE(kernel_end = ALIGN(LOADADDR(.udata) + SIZEOF(.udata), 4K));
 }

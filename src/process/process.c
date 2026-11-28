@@ -67,6 +67,18 @@ syscall create(void *fn, int32 priority, uint32 n_stack_pages,
         interrupt_restore(mask);
         return ERR;
     }
+
+    /* vm here */
+    status_code result = user_vm_init(root, &stk, n_stack_pages,
+                                      &hp, n_heap_pages);
+    if (result == ERR) {
+        kfree((byte *) root, 1);
+        kfree(hp, n_heap_pages);
+        kfree(stk, n_stack_pages);
+        interrupt_restore(mask);
+        return ERR;
+    }
+
     // already 16-byte aligned, move sp to top
     uint64 sp = ((uint64) stk) + (n_stack_pages * PAGE_SIZE);
     // if n_args > 8, then the rest are placed on the stack in risc-v
@@ -74,16 +86,6 @@ syscall create(void *fn, int32 priority, uint32 n_stack_pages,
     if (n_args > 8) {
         int32 extra = n_args - 8;
         sp -= ((extra * sizeof(uint64) + 15) & ~0xF);
-    }
-
-    /* vm here */
-    status_code result = user_vm_init(stk, hp);
-    if (result == ERR) {
-        kfree((byte *) root, 1);
-        kfree(hp, n_heap_pages);
-        kfree(stk, n_stack_pages);
-        interrupt_restore(mask);
-        return ERR;
     }
 
     struct Context *ctx = &g_process_table[id].ctx;
@@ -101,30 +103,14 @@ syscall create(void *fn, int32 priority, uint32 n_stack_pages,
     for (int32 i = 0; i < n_args; i++) {
         uint64 arg = va_arg(ap, uint64);
         switch (i) {
-            case 0:
-                ctx->s1 = arg;
-                break;
-            case 1:
-                ctx->s2 = arg;
-                break;
-            case 2:
-                ctx->s3 = arg;
-                break;
-            case 3:
-                ctx->s4 = arg;
-                break;
-            case 4:
-                ctx->s5 = arg;
-                break;
-            case 5:
-                ctx->s6 = arg;
-                break;
-            case 6:
-                ctx->s7 = arg;
-                break;
-            case 7:
-                ctx->s8 = arg;
-                break;
+            case 0: ctx->s1 = arg; break;
+            case 1: ctx->s2 = arg; break;
+            case 2: ctx->s3 = arg; break;
+            case 3: ctx->s4 = arg; break;
+            case 4: ctx->s5 = arg; break;
+            case 5: ctx->s6 = arg; break;
+            case 6: ctx->s7 = arg; break;
+            case 7: ctx->s8 = arg; break;
             default:
                 stack_args[i - 8] = arg;
                 break;
