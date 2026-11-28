@@ -49,7 +49,7 @@ extern struct ProcessTableEntry g_process_table[N_PROCS];
 void process_table_init();
 
 [[nodiscard]]
-syscall create(void *fn, int32 priority, uint32 n_stack_pages,
+syscall create(void *fn, bool user_space, int32 priority, uint32 n_stack_pages,
                 uint32 n_heap_pages, const char *name, int32 n_args, ...);
 
 syscall resume(pid id);

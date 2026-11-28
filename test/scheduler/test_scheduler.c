@@ -44,7 +44,7 @@ static void bad_pid(void) {
 }
 
 static void dup_add_absent_remove(void) {
-    pid q = create(noop, 10, 1, 1, "q", 0);
+    pid q = create(noop, false, 10, 1, 1, "q", 0);
 
     status_code a1 = scheduler_add(q);
     status_code a2 = scheduler_add(q);
@@ -58,10 +58,10 @@ static void dup_add_absent_remove(void) {
 
 static void highest_priority_first(void) {
     g_nlog = 0;
-    pid lo = create(logger, 80, 1, 1, "lo", 1, (uint64) 80);
-    pid hi = create(logger, 100, 1, 1, "hi", 1, (uint64) 100);
-    pid mid = create(logger, 90, 1, 1, "mid", 1, (uint64) 90);
-    pid s = create(starter, 200, 1, 1, "start", 3,
+    pid lo = create(logger, false, 80, 1, 1, "lo", 1, (uint64) 80);
+    pid hi = create(logger, false, 100, 1, 1, "hi", 1, (uint64) 100);
+    pid mid = create(logger, false, 90, 1, 1, "mid", 1, (uint64) 90);
+    pid s = create(starter, false, 200, 1, 1, "start", 3,
                    (uint64) lo, (uint64) hi, (uint64) mid);
 
     resume(s);
@@ -73,9 +73,9 @@ static void highest_priority_first(void) {
 
 static void round_robin(void) {
     g_nlog = 0;
-    pid a = create(rr, 85, 1, 1, "rrA", 1, (uint64) 'A');
-    pid b = create(rr, 85, 1, 1, "rrB", 1, (uint64) 'B');
-    pid s = create(starter, 200, 1, 1, "start", 3,
+    pid a = create(rr, false, 85, 1, 1, "rrA", 1, (uint64) 'A');
+    pid b = create(rr, false, 85, 1, 1, "rrB", 1, (uint64) 'B');
+    pid s = create(starter, false, 200, 1, 1, "start", 3,
                    (uint64) a, (uint64) b, (uint64) 0);
 
     resume(s);

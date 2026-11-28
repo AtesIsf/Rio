@@ -95,8 +95,8 @@ void kernel_vm_init() {
  * ERR on failure.
  */
 
-status_code user_vm_init(pte_t *root, byte **stack, uint32 n_stack_pages,
-                        byte **heap, uint32 n_heap_pages) {
+status_code user_vm_init(pte_t *root, byte *stack, uint32 n_stack_pages,
+                        byte *heap, uint32 n_heap_pages) {
     if (root == nullptr || stack == nullptr || heap == nullptr) {
         return ERR;
     }
@@ -105,11 +105,11 @@ status_code user_vm_init(pte_t *root, byte **stack, uint32 n_stack_pages,
 
     // mapping stack U | R | W
     result = map_pages(root, (byte *) MAX_VIRT_ADDR - PAGE_SIZE * n_stack_pages,
-                       *stack, n_stack_pages, PTE_U | PTE_R | PTE_W);
+                       stack, n_stack_pages, PTE_U | PTE_R | PTE_W);
     if (result == ERR) return ERR;
 
     // mapping heap U | R | W
-    result = map_pages(root, &udata_end, *heap, 
+    result = map_pages(root, &udata_end, heap, 
                         n_heap_pages, PTE_U | PTE_R | PTE_W);
     if (result == ERR) return ERR;
 
@@ -129,11 +129,6 @@ status_code user_vm_init(pte_t *root, byte **stack, uint32 n_stack_pages,
     result = map_pages(root, &utext_start, &utext_lma,
                         (&utext_end - &utext_start) / PAGE_SIZE,
                         PTE_U | PTE_R | PTE_X);
-    if (result == ERR) return ERR;
-
-    // mapping kernel -> PTE_U = 0 -> from 0x0 to 0xC0000000 (utext_start)
-    result = map_pages(root, 0x0, &kernel_end,
-                        kernel_end / PAGE_SIZE, 0UL);
     if (result == ERR) return ERR;
 
     return result;

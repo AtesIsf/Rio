@@ -21,15 +21,15 @@ static process args10(uint64 a0, uint64 a1, uint64 a2, uint64 a3,
 }
 
 static void bad_args(void) {
-    bool ok = create(nullptr, 10, 1, 1, "x", 0) == ERR;
-    ok &= create(noop, 0, 1, 1, "x", 0) == ERR;
-    ok &= create(noop, -5, 1, 1, "x", 0) == ERR;
-    ok &= create(noop, 10, 1, 1, "x", -1) == ERR;
+    bool ok = create(nullptr, false, 10, 1, 1, "x", 0) == ERR;
+    ok &= create(noop, false, 0, 1, 1, "x", 0) == ERR;
+    ok &= create(noop, false, -5, 1, 1, "x", 0) == ERR;
+    ok &= create(noop, false, 10, 1, 1, "x", -1) == ERR;
     CHECK("create_rejects_bad_args", ok);
 }
 
 static void suspended_setup_and_kill(void) {
-    pid p = create(noop, 42, 2, 3, "p2", 0);
+    pid p = create(noop, false, 42, 2, 3, "p2", 0);
     struct ProcessTableEntry *e = &g_process_table[p];
     byte *stk = e->stack_base;
     byte *hp = e->heap_start;
@@ -73,7 +73,7 @@ static void kill_rejects_bad_targets(void) {
 
 static void args_and_exit(void) {
     g_args_ok = false;
-    pid p = create(args10, 100, 1, 1, "a10", 10, (uint64) 1, (uint64) 2,
+    pid p = create(args10, false, 100, 1, 1, "a10", 10, (uint64) 1, (uint64) 2,
                    (uint64) 3, (uint64) 4, (uint64) 5, (uint64) 6,
                    (uint64) 7, (uint64) 8, (uint64) 9, (uint64) 10);
     byte *stk = g_process_table[p].stack_base;
@@ -92,7 +92,7 @@ static void args_and_exit(void) {
 
 static void kill_ready_dequeues(void) {
     g_ran = false;
-    pid q = create(mark, 10, 1, 1, "mark", 0);
+    pid q = create(mark, false, 10, 1, 1, "mark", 0);
 
     status_code r1 = resume(q);
     bool ready = g_process_table[q].state == PROC_READY;
@@ -117,10 +117,10 @@ static void table_exhaustion(void) {
 
     int32 made = 0;
     for (; made < free_slots; made++) {
-        ids[made] = create(noop, 10, 1, 1, "fill", 0);
+        ids[made] = create(noop, false, 10, 1, 1, "fill", 0);
         if (ids[made] == ERR) break;
     }
-    status_code extra = create(noop, 10, 1, 1, "extra", 0);
+    status_code extra = create(noop, false, 10, 1, 1, "extra", 0);
     for (int32 i = 0; i < made; i++) {
         kill(ids[i]);
     }
@@ -135,7 +135,7 @@ static void create_failure_leaks_heap(void) {
     kfree(a, 1);
 
     intmask before = read_sstatus() & SSTATUS_SIE;
-    status_code r = create(noop, 42, 0, 1, "nostack", 0);
+    status_code r = create(noop, false, 42, 0, 1, "nostack", 0);
     bool kept = (read_sstatus() & SSTATUS_SIE) == before;
     bool leaked = kfree(a, 1) == OK; // also reclaims the leak
 
@@ -149,7 +149,7 @@ static void create_heap_fail_no_side_effects(void) {
     pid slot = get_valid_pid();
     intmask before = read_sstatus() & SSTATUS_SIE;
 
-    pid r = create(noop, 42, 1, RAM_SIZE / PAGE_SIZE + 1, "noheap", 0);
+    pid r = create(noop, false, 42, 1, RAM_SIZE / PAGE_SIZE + 1, "noheap", 0);
     bool kept = (read_sstatus() & SSTATUS_SIE) == before;
     if (r != ERR) {
         kill(r);

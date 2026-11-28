@@ -20,7 +20,7 @@ static bool is_empty(pid p) {
 // Starts a priority-100 child that runs until it sleeps.
 static pid start_sleeper(uint64 ms) {
     g_step = 0;
-    pid p = create(sleeper, 100, 1, 1, "sleeper", 1, ms);
+    pid p = create(sleeper, false, 100, 1, 1, "sleeper", 1, ms);
     resume(p);
     return p;
 }
@@ -38,7 +38,7 @@ static void bad_pid(void) {
 }
 
 static void awake_pid(void) {
-    pid q = create(noop, 10, 1, 1, "q", 0);
+    pid q = create(noop, false, 10, 1, 1, "q", 0);
     bool ok = sleep_abort(q) == ERR;
     ok &= unsleep(q) == ERR;
     kill(q);

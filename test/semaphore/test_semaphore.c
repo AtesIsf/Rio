@@ -17,7 +17,7 @@ static bool is_empty(pid p) {
 static pid start_waiter(sem *s) {
     g_step = 0;
     (void) sem_create(0, s);
-    pid w = create(waiter, 100, 1, 1, "waiter", 1, (uint64) *s);
+    pid w = create(waiter, false, 100, 1, 1, "waiter", 1, (uint64) *s);
     resume(w);
     return w;
 }

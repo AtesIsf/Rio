@@ -28,8 +28,9 @@ void process_table_init() {
  * Returns ERR if an error is encountered.
  */
 
-syscall create(void *fn, int32 priority, uint32 n_stack_pages,
-                uint32 n_heap_pages, const char *name, int32 n_args, ...) {
+syscall create(void *fn, bool user_space, int32 priority,
+        uint32 n_stack_pages, uint32 n_heap_pages, const char *name,
+        int32 n_args, ...) {
     intmask mask = interrupt_save();
 
     if (fn == nullptr || priority < 1 || n_args < 0) {
@@ -51,6 +52,7 @@ syscall create(void *fn, int32 priority, uint32 n_stack_pages,
         interrupt_restore(mask);
         return ERR;
     }
+    kmemset((byte *) root, 0, PAGE_SIZE);
 
     // allocate proc heap space first to ensure init isn't screwed
     byte *hp = kalloc(n_heap_pages);
@@ -69,14 +71,16 @@ syscall create(void *fn, int32 priority, uint32 n_stack_pages,
     }
 
     /* vm here */
-    status_code result = user_vm_init(root, &stk, n_stack_pages,
-                                      &hp, n_heap_pages);
-    if (result == ERR) {
-        kfree((byte *) root, 1);
-        kfree(hp, n_heap_pages);
-        kfree(stk, n_stack_pages);
-        interrupt_restore(mask);
-        return ERR;
+    if (user_space) {
+        status_code result = user_vm_init(root, stk, n_stack_pages,
+                                          hp, n_heap_pages);
+        if (result == ERR) {
+            kfree((byte *) root, 1);
+            kfree(hp, n_heap_pages);
+            kfree(stk, n_stack_pages);
+            interrupt_restore(mask);
+            return ERR;
+        }
     }
 
     // already 16-byte aligned, move sp to top

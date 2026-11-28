@@ -26,7 +26,7 @@ static bool errors_keep(bool want) {
     ok &= kalloc(0) == nullptr && sie() == want;
     ok &= kalloc(RAM_SIZE / PAGE_SIZE + 1) == nullptr && sie() == want;
     STEP(kfree(nullptr, 1));
-    STEP(create(nullptr, 10, 1, 1, "x", 0));
+    STEP(create(nullptr, false, 10, 1, 1, "x", 0));
     STEP(resume(-1));
     STEP(kill(-1));
     STEP(scheduler_add(-1));
