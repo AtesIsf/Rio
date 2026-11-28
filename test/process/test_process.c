@@ -79,7 +79,7 @@ static void args_and_exit(void) {
     byte *stk = g_process_table[p].stack_base;
     byte *hp = g_process_table[p].heap_start;
 
-    resume(p); // priority 100 preempts kmain and runs to completion
+    resume(p); // priority 100 preempts main and runs to completion
     bool args = g_args_ok;
     bool empty = g_process_table[p].state == PROC_EMPTY;
     status_code f1 = kfree(stk, 1);

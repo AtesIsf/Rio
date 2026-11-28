@@ -41,7 +41,7 @@ syscall create(void *fn, int32 priority, uint32 n_stack_pages,
         return ERR;
     }
 
-    // allocate proc heap space first to ensure kmain isn't screwed
+    // allocate proc heap space first to ensure main isn't screwed
     byte *hp = kalloc(n_heap_pages);
     if (hp == nullptr) {
         interrupt_restore(mask);

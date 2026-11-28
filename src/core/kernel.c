@@ -25,8 +25,8 @@ void __kentry(void) {
     // enable interrupts (moved here from interrupts_init())
     write_sstatus(SSTATUS_SIE);
 
-    // the main process will have priority 64
-    resume(create(kmain, 64, 1, 1, "kmain", 0));
+    // the init process (main) will have priority 64
+    resume(create(main, 64, 1, 1, "main", 0));
     yield();
 
     // this basically also becomes the NULL process

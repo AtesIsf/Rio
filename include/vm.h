@@ -8,8 +8,6 @@
 /* RISC-V also has other types of paging for bigger pages such as SV-48 */
 /* Not suprisingly, RISC-V has a TLB */
 
-typedef uint64 pte_t;
-
 // 0x4000000000
 static constexpr uint64 MAX_VIRT_ADDR = 1UL << (9 + 9 + 9 + 12 - 1);
 #define VIRT_HEAP_START ()

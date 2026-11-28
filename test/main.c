@@ -3,7 +3,7 @@
 int32 g_pass = 0;
 int32 g_fail = 0;
 
-process kmain(void) {
+process main(void) {
     kputs("============================");
     kputs("    RIO KERNEL TEST SUITE   ");
     kputs("============================");

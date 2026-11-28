@@ -103,7 +103,7 @@ flowchart TD
     end
 
     subgraph Exec ["Execution"]
-        TASKS["Active Processes (kmain, Tasks)"]
+        TASKS["Active Processes (main, Tasks)"]
     end
 
     %% Preemption & Scheduling

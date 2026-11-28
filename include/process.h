@@ -37,6 +37,7 @@ struct ProcessTableEntry {
     byte *stack_base; // not the top of the stack!
     byte *heap_start;
     const char *name;
+    pte_t *page_table_root;
     int32 priority;
     int32 n_stack_pages;
     int32 n_heap_pages;

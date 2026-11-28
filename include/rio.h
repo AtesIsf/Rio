@@ -9,7 +9,7 @@
 #include <hardwaredef.h>
 #include <interrupt.h>
 #include <klib.h>
-#include <kmain.h>
+#include <main.h>
 #include <kprint.h>
 #include <ktypes.h>
 #include <lobby.h>
