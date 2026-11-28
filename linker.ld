@@ -11,13 +11,13 @@ SECTIONS {
 	/* objects from src/user are excluded here and placed further down */
 	.text : ALIGN(4K) {
 		*(.init);
-		EXCLUDE_FILE(*/user/\*) *(.text .text.*);
+		EXCLUDE_FILE(*/user/?*) *(.text .text.*);
 		. = ALIGN(4K);
 		PROVIDE(text_end = .);
 	}
 	.bss : ALIGN(4K) {
 		PROVIDE(bss_start = .);
-		EXCLUDE_FILE(*/user/\*) *(.bss .bss.* .sbss .sbss.* COMMON);
+		EXCLUDE_FILE(*/user/?*) *(.bss .bss.* .sbss .sbss.* COMMON);
 		. += 4096;
 		PROVIDE(stack_top = .);
 		. += 4096;
@@ -25,10 +25,10 @@ SECTIONS {
 		PROVIDE(bss_end = .);
 	}
 	.rodata : ALIGN(4K) {
-		EXCLUDE_FILE(*/user/\*) *(.rodata .rodata.* .srodata .srodata.*);
+		EXCLUDE_FILE(*/user/?*) *(.rodata .rodata.* .srodata .srodata.*);
 	}
 	.data : ALIGN(4K) {
-		EXCLUDE_FILE(*/user/\*) *(.data .data.* .sdata .sdata.*);
+		EXCLUDE_FILE(*/user/?*) *(.data .data.* .sdata .sdata.*);
 	}
 
 	/* user (VMA in root slot 3, LMA after the kernel) */
@@ -40,14 +40,14 @@ SECTIONS {
      */
 	.utext 0xC0000000 : AT(ALIGN(LOADADDR(.data) + SIZEOF(.data), 4K)) {
 		PROVIDE(utext_start = .);
-		*/user/\*(.text .text.*);
+		*/user/?*(.text .text.*);
 		. = ALIGN(4K);
 		PROVIDE(utext_end = .);
 	}
 	/* shared between processes: mapped U|R */
 	.urodata : ALIGN(4K) {
 		PROVIDE(urodata_start = .);
-		*/user/\*(.rodata .rodata.* .srodata .srodata.*);
+		*/user/?*(.rodata .rodata.* .srodata .srodata.*);
 		. = ALIGN(4K);
 		PROVIDE(urodata_end = .);
 	}
@@ -55,8 +55,8 @@ SECTIONS {
 	 * of the whole section initializes both data and bss */
 	.udata : ALIGN(4K) {
 		PROVIDE(udata_start = .);
-		*/user/\*(.data .data.* .sdata .sdata.*);
-		*/user/\*(.bss .bss.* .sbss .sbss.* COMMON);
+		*/user/?*(.data .data.* .sdata .sdata.*);
+		*/user/?*(.bss .bss.* .sbss .sbss.* COMMON);
 		. = ALIGN(4K);
 		PROVIDE(udata_end = .);
 	}

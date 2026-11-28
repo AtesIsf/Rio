@@ -18,15 +18,25 @@ typedef __UINT16_TYPE__ uint16;
 typedef __UINT32_TYPE__ uint32; 
 typedef __UINT64_TYPE__ uint64; 
 
+#ifndef COMMON_TYPES
+#define COMMON_TYPES
 typedef uint8 byte;
-typedef int32 pid; // can't be unsigned, try and see the warnings if you want
+typedef int8 status_code;
+static constexpr status_code OK = 0;
+static constexpr status_code ERR = -1;
+typedef status_code process;
+#endif
+
+typedef int32 pid;
 typedef int32 sem;
 typedef uint64 intmask;
-typedef uint64 pte_t; // page table entry
-// Removed this to use nullptr from C23 instead => less prone to bugs
-// #define NULL ((void *) 0x0)
+typedef uint64 pte_t;
+typedef status_code syscall;
 
 // type limits
+
+#ifndef LIMITS
+#define LIMITS
 #define INT8_MAX  (__INT8_MAX__)
 #define INT16_MAX (__INT16_MAX__)
 #define INT32_MAX (__INT32_MAX__)
@@ -41,10 +51,6 @@ typedef uint64 pte_t; // page table entry
 #define UINT16_MAX (__UINT16_MAX__)
 #define UINT32_MAX (__UINT32_MAX__)
 #define UINT64_MAX (__UINT64_MAX__)
-
-// process exit codes constants
-typedef int8 status_code;
-static constexpr status_code OK = 0;
-static constexpr status_code ERR = -1;
+#endif
 
 #endif

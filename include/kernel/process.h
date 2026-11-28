@@ -1,8 +1,8 @@
 #ifndef PROCESS_H
 #define PROCESS_H
 
-#include <ktypes.h>
-#include <hardwaredef.h>
+#include <kernel/ktypes.h>
+#include <kernel/hardwaredef.h>
 
 // constants
 
@@ -12,9 +12,6 @@
 
 // always set to the current process's id
 extern pid curr_pid;
-
-typedef status_code process;
-typedef status_code syscall;
 
 // for empty sem_id in the process table
 static constexpr sem PROC_NOSEM = -1;

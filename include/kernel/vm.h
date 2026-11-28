@@ -1,8 +1,8 @@
 #ifndef VM_H
 #define VM_H
 
-#include <ktypes.h>
-#include <hardwaredef.h>
+#include <kernel/ktypes.h>
+#include <kernel/hardwaredef.h>
 
 /* RIO uses SV-39 paging -- bottom 39 bits are used for virtual addresses */
 /* RISC-V also has other types of paging for bigger pages such as SV-48 */
@@ -10,7 +10,8 @@
 
 // 0x4000000000
 static constexpr uint64 MAX_VIRT_ADDR = 1UL << (9 + 9 + 9 + 12 - 1);
-#define VIRT_HEAP_START ()
+// This ensures user space is always 2GiB apart from kernel, so no access
+static constexpr uint64 VIRT_USER_BASE = 0xC0000000;
 
 /* PTE flags */
 static constexpr uint64 PTE_V = 1UL << 0; // valid
@@ -24,6 +25,9 @@ static constexpr uint64 PTE_U = 1UL << 4; // user-space accessible
 void vm_init();
 
 void kernel_vm_init();
+
+[[nodiscard]]
+status_code user_vm_init(byte *stack, byte *heap);
 
 [[nodiscard]]
 pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc);

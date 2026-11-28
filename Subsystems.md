@@ -13,7 +13,7 @@ This document describes each subsystem shown in the architecture flowchart, incl
 - [Console Driver](#console-driver)
 
 ## Memory Manager
-**Files:** `include/memory.h`, `src/memory/memory.c`
+**Files:** `include/kernel/memory.h`, `src/memory/memory.c`
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -21,7 +21,7 @@ This document describes each subsystem shown in the architecture flowchart, incl
 | `syscall kfree(byte *base, int32 n)` | Deallocates `n` contiguous 4 KiB physical pages starting at `base`. Returns `OK` or `ERR`. |
 
 ## Process Manager
-**Files:** `include/process.h`, `src/process/process.c`, `src/process/firstrunwrapper.s`
+**Files:** `include/kernel/process.h`, `src/process/process.c`, `src/process/firstrunwrapper.s`
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -30,7 +30,7 @@ This document describes each subsystem shown in the architecture flowchart, incl
 | `syscall kill(pid id)` | Terminates a process, deallocates its stack and heap (`kfree`), removes it from its active queue (ready queue, semaphore lobby, or delta list), and frees its table slot. |
 
 ## Interrupt Manager
-**Files:** `include/interrupt.h`, `src/interrupt/interrupt.c`, `src/interrupt/interruptdispatcher.s`, `include/hardwaredef.h`
+**Files:** `include/kernel/interrupt.h`, `src/interrupt/interrupt.c`, `src/interrupt/interruptdispatcher.s`, `include/kernel/hardwaredef.h`
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -38,7 +38,7 @@ This document describes each subsystem shown in the architecture flowchart, incl
 | `void interrupt_restore(intmask mask)` | Restores supervisor interrupts to the given mask state (exits critical section). |
 
 ## CPU Scheduler
-**Files:** `include/scheduler.h`, `src/scheduler/scheduler.c`, `src/scheduler/cswtch.s`, `include/schedqueue.h`, `src/scheduler/schedqueue.c`
+**Files:** `include/kernel/scheduler.h`, `src/scheduler/scheduler.c`, `src/scheduler/cswtch.s`, `include/kernel/schedqueue.h`, `src/scheduler/schedqueue.c`
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -47,7 +47,7 @@ This document describes each subsystem shown in the architecture flowchart, incl
 | `syscall scheduler_remove(pid id)` | Removes a process from the scheduler's ready queue by PID. |
 
 ## Semaphore Manager
-**Files:** `include/semaphore.h`, `src/semaphore/semaphore.c`
+**Files:** `include/kernel/semaphore.h`, `src/semaphore/semaphore.c`
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -58,7 +58,7 @@ This document describes each subsystem shown in the architecture flowchart, incl
 | `syscall sem_abort(sem id, pid proc_id)` | Removes a waiting process from a semaphore without granting the resource. |
 
 ## Timed Event Manager
-**Files:** `include/delta.h`, `src/timed/delta.c`, `include/sleep.h`, `src/timed/sleep.c`
+**Files:** `include/kernel/delta.h`, `src/timed/delta.c`, `include/kernel/sleep.h`, `src/timed/sleep.c`
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -67,7 +67,7 @@ This document describes each subsystem shown in the architecture flowchart, incl
 | `syscall sleep_abort(pid id)` | Removes a sleeping process from the delta list without resuming it (used by `kill`). |
 
 ## Console Driver
-**Files:** `include/kprint.h`, `src/console/kprint.c`
+**Files:** `include/kernel/kprint.h`, `src/console/kprint.c`
 
 | Endpoint | Description |
 | :--- | :--- |

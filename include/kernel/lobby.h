@@ -9,7 +9,7 @@
  * for their back end since a process cannot be both sleeping and waiting.
  */
 
-#include <ktypes.h>
+#include <kernel/ktypes.h>
 
 // the index will be the pid
 struct LobbyEntry {

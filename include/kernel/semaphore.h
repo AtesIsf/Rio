@@ -1,9 +1,9 @@
 #ifndef SEMAPHORE_H
 #define SEMAPHORE_H
 
-#include <lobby.h>
-#include <ktypes.h>
-#include <process.h>
+#include <kernel/lobby.h>
+#include <kernel/ktypes.h>
+#include <kernel/process.h>
 
 /* constants */
 

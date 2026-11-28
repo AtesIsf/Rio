@@ -2,7 +2,12 @@
 
 #include <stdckdint.h>
 
-extern byte text_end; // provided by linker
+/* linker-provided addresses */
+extern byte text_end;
+
+extern byte utext_end;
+extern byte utext_start;
+
 static pte_t *kernel_page_table;
 
 void vm_init() {
@@ -73,8 +78,31 @@ void kernel_vm_init() {
     if (result == ERR) {
         panic("kernel_vm_init: failed to map kernel data & ram");
     }
+}
 
-    // TODO: trampoline??
+/**
+ * Generates the VM mapping for a user process. Returns Ok on Success and
+ * ERR on failure.
+ */
+
+status_code user_vm_init(byte *stack, byte *heap) {
+    if (stack == nullptr || heap == nullptr) {
+        return ERR;
+    }
+
+    // mapping stack U | R | W
+
+    // mapping heap U | R | W
+
+    // mapping udata & ubss U | R | W
+
+    // mapping urodata U | R
+
+    // mapping utext U | R | X
+
+    // mapping kernel -> PTE_U = 0 -> from 0x0 to 0xC0000000 (utext_start)
+
+    return OK;
 }
 
 /**

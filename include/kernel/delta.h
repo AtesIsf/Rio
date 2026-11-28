@@ -1,8 +1,8 @@
 #ifndef DELTA_H
 #define DELTA_H
 
-#include <ktypes.h>
-#include <lobby.h>
+#include <kernel/ktypes.h>
+#include <kernel/lobby.h>
 
 extern struct LobbyEntry g_delta;
 

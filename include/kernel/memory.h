@@ -1,8 +1,8 @@
 #ifndef MEMORY_H
 #define MEMORY_H
 
-#include <ktypes.h>
-#include <process.h>
+#include <kernel/ktypes.h>
+#include <kernel/process.h>
 
 /**
  * The memory model is loosely based on both Xinu and xv6.

@@ -1,5 +1,7 @@
 #include <rio.h>
 
+#include <stdckdint.h>
+
 /**
  * process_table_init() must be called on startup!
  */
@@ -12,6 +14,7 @@ void process_table_init() {
         g_process_table[i].stack_base = nullptr;
         g_process_table[i].heap_start = nullptr;
         g_process_table[i].name = "";
+        g_process_table[i].page_table_root = nullptr;
         g_process_table[i].priority = 0;
         g_process_table[i].n_stack_pages = 0;
         g_process_table[i].n_heap_pages = 0;
@@ -41,22 +44,31 @@ syscall create(void *fn, int32 priority, uint32 n_stack_pages,
         return ERR;
     }
 
-    // allocate proc heap space first to ensure main isn't screwed
+    /* physical memory allocation */
+
+    pte_t *root = (pte_t *) kalloc(1);
+    if (root == nullptr) {
+        interrupt_restore(mask);
+        return ERR;
+    }
+
+    // allocate proc heap space first to ensure init isn't screwed
     byte *hp = kalloc(n_heap_pages);
     if (hp == nullptr) {
+        kfree((byte *) root, 1);
         interrupt_restore(mask);
         return ERR;
     }
 
     byte *stk = kalloc(n_stack_pages);
     if (stk == nullptr) {
+        kfree((byte *) root, 1);
         kfree(hp, n_heap_pages);
         interrupt_restore(mask);
         return ERR;
     }
     // already 16-byte aligned, move sp to top
     uint64 sp = ((uint64) stk) + (n_stack_pages * PAGE_SIZE);
-
     // if n_args > 8, then the rest are placed on the stack in risc-v
     // must be in 16-byte aligned chunks.
     if (n_args > 8) {
@@ -64,22 +76,23 @@ syscall create(void *fn, int32 priority, uint32 n_stack_pages,
         sp -= ((extra * sizeof(uint64) + 15) & ~0xF);
     }
 
+    /* vm here */
+    status_code result = user_vm_init(stk, hp);
+    if (result == ERR) {
+        kfree((byte *) root, 1);
+        kfree(hp, n_heap_pages);
+        kfree(stk, n_stack_pages);
+        interrupt_restore(mask);
+        return ERR;
+    }
+
     struct Context *ctx = &g_process_table[id].ctx;
     ctx->ra = (uint64) first_run_wrapper;
     ctx->sp = sp;
     ctx->sstatus = INITIAL_PROCESS_SSTATUS;
     ctx->s0 = (uint64) fn;
-    ctx->s1 = 0;
-    ctx->s2 = 0;
-    ctx->s3 = 0;
-    ctx->s4 = 0;
-    ctx->s5 = 0;
-    ctx->s6 = 0;
-    ctx->s7 = 0;
-    ctx->s8 = 0;
-    ctx->s9 = 0;
-    ctx->s10 = 0;
-    ctx->s11 = 0;
+    // sets the remainder to 0
+    kmemset((byte *) &ctx->s1, 0, sizeof(uint64) * 11);
 
     va_list ap;
     va_start(ap, n_args);
@@ -124,6 +137,7 @@ syscall create(void *fn, int32 priority, uint32 n_stack_pages,
     g_process_table[id].heap_start = hp;
     g_process_table[id].n_heap_pages = n_heap_pages;
     g_process_table[id].name = name;
+    g_process_table[id].page_table_root = root;
     g_process_table[id].priority = priority;
     g_process_table[id].state = PROC_SUSP;
 

@@ -7,7 +7,7 @@
 
 /**
  * Entry point for Rio, initializes necessary structs and calls the
- * main process. Also serves as the NULL process afterwards.
+ * init process. Also serves as the NULL process afterwards.
  */
 
 [[noreturn]]
@@ -25,9 +25,9 @@ void __kentry(void) {
     // enable interrupts (moved here from interrupts_init())
     write_sstatus(SSTATUS_SIE);
 
-    // the init process (main) will have priority 64
-    resume(create(main, 64, 1, 1, "main", 0));
-    yield();
+    // the init process will have priority 64
+    // resume(create(init, 64, 1, 1, "init", 0));
+    // yield();
 
     // this basically also becomes the NULL process
     while (true);

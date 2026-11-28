@@ -1,9 +1,9 @@
 #ifndef SCHEDULER_H
 #define SCHEDULER_H
 
-#include <hardwaredef.h>
-#include <ktypes.h>
-#include <process.h>
+#include <kernel/hardwaredef.h>
+#include <kernel/ktypes.h>
+#include <kernel/process.h>
 
 extern pid curr_pid;
 extern bool defer_yield;

@@ -4,23 +4,26 @@
 /* RIO Header Files */
 
 // IWYU pragma: begin_exports
-#include <clock.h>
-#include <delta.h>
-#include <hardwaredef.h>
-#include <interrupt.h>
-#include <klib.h>
-#include <main.h>
-#include <kprint.h>
-#include <ktypes.h>
-#include <lobby.h>
-#include <memory.h>
-#include <panic.h>
-#include <process.h>
-#include <schedqueue.h>
-#include <scheduler.h>
-#include <semaphore.h>
-#include <sleep.h>
-#include <vm.h>
+// kernel headers
+#include <kernel/clock.h>
+#include <kernel/delta.h>
+#include <kernel/hardwaredef.h>
+#include <kernel/interrupt.h>
+#include <kernel/klib.h>
+#include <kernel/kprint.h>
+#include <kernel/ktypes.h>
+#include <kernel/lobby.h>
+#include <kernel/memory.h>
+#include <kernel/panic.h>
+#include <kernel/process.h>
+#include <kernel/schedqueue.h>
+#include <kernel/scheduler.h>
+#include <kernel/semaphore.h>
+#include <kernel/sleep.h>
+#include <kernel/vm.h>
+
+// user headers: only what the kernel needs to start the first process
+#include <user/init.h>
 // IWYU pragma: end_exports
 
 /* Other Prototypes */
