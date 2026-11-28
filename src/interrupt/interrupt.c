@@ -78,8 +78,11 @@ status_code handler_clock() {
     return OK;
 }
 
+[[noreturn]]
 status_code handler_page_fault() {
-    // TODO: whatever
-    return OK;
+    kprintf("\nPage Fault:\n\tOccurred at: %x\n\tCause: %x\n",
+            read_sepc(), read_stval());
+    panic("page fault");
+    // return OK;
 }
 
