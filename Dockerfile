@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     qemu-system-riscv \
     && rm -rf /var/lib/apt/lists/*
 
+ENV RIO_CONTAINER=1
 WORKDIR /rio
 
 CMD ["make", "run"]

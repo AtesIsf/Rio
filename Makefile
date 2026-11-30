@@ -1,4 +1,33 @@
-CROSS_COMPILE ?= $(shell which riscv64-elf-gcc >/dev/null 2>&1 && echo riscv64-elf- || echo riscv64-unknown-elf-)
+# Outside the container, every target is forwarded into it.
+# The Dockerfile sets RIO_CONTAINER so the real rules run inside.
+ifndef RIO_CONTAINER
+
+CONTAINER_ENGINE ?= $(shell command -v podman 2>/dev/null \
+                      || command -v docker 2>/dev/null)
+CONTAINER_IMAGE  ?= rio
+CONTAINER_RUN    := $(CONTAINER_ENGINE) run --rm -v $$(pwd):/rio
+CHECK_ENGINE     := @if [ -z "$(CONTAINER_ENGINE)" ]; then \
+                      echo "Error: podman/docker not found" >&2; exit 1; fi
+
+.PHONY: all build run test test-build clean image
+
+all: build
+
+image:
+	$(CHECK_ENGINE)
+	$(CONTAINER_ENGINE) build -t $(CONTAINER_IMAGE) .
+
+run:
+	$(CHECK_ENGINE)
+	$(CONTAINER_RUN) -it $(CONTAINER_IMAGE) make run
+
+build test test-build clean:
+	$(CHECK_ENGINE)
+	$(CONTAINER_RUN) $(CONTAINER_IMAGE) make $@
+
+else
+
+CROSS_COMPILE ?= riscv64-unknown-elf-
 CC            := $(CROSS_COMPILE)gcc
 AS            := $(CROSS_COMPILE)as
 QEMU          := qemu-system-riscv64
@@ -27,9 +56,7 @@ TEST_OBJS     := $(ASM_OBJS) \
                  $(filter-out $(BIN_DIR)/testing/user/init.o,$(TEST_C_OBJS)) \
                  $(patsubst test/%.c,$(BIN_DIR)/test/%.o,$(TEST_SRCS))
 
-.PHONY: all build run test test-build clean \
-        docker-image podman-image docker-run podman-run \
-        docker-% podman-%
+.PHONY: all build run test test-build clean
 
 all build: $(TARGET)
 
@@ -68,22 +95,7 @@ clean:
 	rm -f $(TARGET) $(TEST_TARGET)
 	rm -rf $(BIN_DIR)/*
 
-# Container engine integration
-CONTAINER_ENGINE ?= $(shell command -v podman 2>/dev/null || command -v docker 2>/dev/null)
-CONTAINER_IMAGE  ?= rio
-CHECK_ENGINE     := @if [ -z "$(CONTAINER_ENGINE)" ]; then echo "Error: podman/docker not found" >&2; exit 1; fi
-
-docker-image podman-image:
-	$(CHECK_ENGINE)
-	$(CONTAINER_ENGINE) build -t $(CONTAINER_IMAGE) .
-
-docker-run podman-run:
-	$(CHECK_ENGINE)
-	$(CONTAINER_ENGINE) run --rm -it -v $$(pwd):/rio $(CONTAINER_IMAGE)
-
-docker-% podman-%:
-	$(CHECK_ENGINE)
-	$(CONTAINER_ENGINE) run --rm -v $$(pwd):/rio $(CONTAINER_IMAGE) make $*
-
 -include $(C_OBJS:.o=.d) $(TEST_C_OBJS:.o=.d) \
          $(patsubst test/%.c,$(BIN_DIR)/test/%.d,$(TEST_SRCS))
+
+endif

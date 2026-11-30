@@ -13,71 +13,48 @@ Kaashoek, and Robert Morris.
 ## Table of Contents
 
 - [Installation](#installation)
-  - [Option 1: Docker / Podman (Recommended, OS-Agnostic)](#option-1-docker--podman-recommended-os-agnostic)
-  - [Option 2: Native Installation (Arch Linux)](#option-2-native-installation-arch-linux)
 - [Makefile Guide](#makefile-guide)
 - [System Architecture](#system-architecture)
 
 ## Installation
 
-### Option 1: Docker / Podman (Recommended, OS-Agnostic)
-
-RIO provides a minimal container environment based on `debian:stable-slim` containing the pre-configured 64-bit RISC-V cross-compilation toolchain and QEMU emulator. The `Makefile` automatically detects whether Podman or Docker is installed.
+RIO builds and runs inside a minimal container based on
+`debian:stable-slim` with the 64-bit RISC-V cross-compilation toolchain
+and QEMU. The `Makefile` auto-detects Podman or Docker.
 
 To build the container image:
 ```bash
-make podman-image
-# or with docker:
-make docker-image
+make image
 ```
-
-### Option 2: Native Installation (Arch Linux)
-
-To compile and run RIO natively on Arch Linux, install the RISC-V bare-metal toolchain, 
-GNU Make, and QEMU:
-
-```bash
-sudo pacman -S base-devel riscv64-elf-gcc riscv64-elf-binutils qemu-system-riscv
-```
-
-Package details:
-- `base-devel`: Provides GNU `make` and essential compilation utilities.
-- `riscv64-elf-gcc`: GCC cross-compiler targeting 64-bit bare-metal RISC-V.
-- `riscv64-elf-binutils`: Assembler and binary utilities for RISC-V (`riscv64-elf-as`).
-- `qemu-system-riscv`: QEMU system emulator for RISC-V (`qemu-system-riscv64`).
 
 ## Makefile Guide
 
-The provided Makefile supports both native and containerized development (auto-detecting `podman` or `docker`). Any native target can be run inside a container via `podman-<target>` or `docker-<target>`:
+Every target runs inside the container:
 
 - **Build kernel binary** (`rio.elf`):
   ```bash
-  make build          # Container: make podman-build / make docker-build
+  make build
   ```
 
 - **Run in QEMU**:
-  Runs the compiled kernel binary (`rio.elf`) inside QEMU using the RISC-V virt machine with direct serial console output. Press `Ctrl+A` followed by `X` to exit.
+  Runs `rio.elf` on the RISC-V virt machine with direct serial console
+  output. Press `Ctrl+A` followed by `X` to exit.
   ```bash
-  make run            # Container interactive shell: make podman-run
+  make run
   ```
 
 - **Run test suite** (`rio-test.elf`):
-  Builds and runs the bare-metal test suite headlessly in QEMU, self-terminating via the SiFive test finisher device upon completion.
+  Builds and runs the bare-metal test suite headlessly in QEMU,
+  self-terminating via the SiFive test finisher device upon completion.
   ```bash
-  make test           # Container: make podman-test / make docker-test
+  make test
   make test-build     # Compile test binary without running
   ```
 
 - **Clean build artifacts**:
-  Deletes compiled binaries (`rio.elf`, `rio-test.elf`) and object files in `bin/` while preserving directory tracking.
+  Deletes `rio.elf`, `rio-test.elf` and object files in `bin/`.
   ```bash
-  make clean          # Container: make podman-clean / make docker-clean
-  ```
-
-- **Build container image**:
-  Builds the minimal Debian-based container image (`rio`):
-  ```bash
-  make podman-image   # or: make docker-image
+  make clean
   ```
 
 ## System Architecture
