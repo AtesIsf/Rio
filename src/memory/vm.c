@@ -113,22 +113,26 @@ status_code user_vm_init(pte_t *root, byte *stack, uint32 n_stack_pages,
                         n_heap_pages, PTE_U | PTE_R | PTE_W);
     if (result == ERR) return ERR;
 
+    /* For these sections below, allocate a page and map virt_addr there */
+    uint64 pages_needed = (&udata_end - &utext_start) / PAGE_SIZE;
+    byte *image = kalloc(pages_needed); // TODO: free at kill. leaks memory now
+    if (image == nullptr) return ERR;
+
     // mapping udata & ubss U | R | W
-    result = map_pages(root, &udata_start, &udata_lma,
-                        (&udata_end - &udata_start) / PAGE_SIZE,
+    result = map_pages(root, &udata_start, &udata_end,
+                        (uint64) image + (&udata_start - &utext_start), 
                         PTE_U | PTE_R | PTE_W);
     if (result == ERR) return ERR;
 
     // mapping urodata U | R
-    result = map_pages(root, &urodata_start, &urodata_lma,
-                        (&urodata_end - &urodata_start) / PAGE_SIZE,
+    result = map_pages(root, &urodata_start, &urodata_end,
+                        (uint64) image + (&urodata_start - &utext_start), 
                         PTE_U | PTE_R);
     if (result == ERR) return ERR;
 
     // mapping utext U | R | X
-    result = map_pages(root, &utext_start, &utext_lma,
-                        (&utext_end - &utext_start) / PAGE_SIZE,
-                        PTE_U | PTE_R | PTE_X);
+    result = map_pages(root, &utext_start, &utext_end,
+                        (uint64) image, PTE_U | PTE_R | PTE_X);
     if (result == ERR) return ERR;
 
     return result;
