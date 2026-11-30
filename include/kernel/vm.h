@@ -20,6 +20,8 @@ static constexpr uint64 PTE_W = 1UL << 2; // writeable
 static constexpr uint64 PTE_X = 1UL << 3; // executable
 static constexpr uint64 PTE_U = 1UL << 4; // user-space accessible
 
+extern pte_t *kernel_page_table;
+
 /* function declerations */
 
 void vm_init();

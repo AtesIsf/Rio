@@ -47,24 +47,30 @@ syscall create(void *fn, bool user_space, int32 priority,
 
     /* physical memory allocation */
 
-    pte_t *root = (pte_t *) kalloc(1);
-    if (root == nullptr) {
-        interrupt_restore(mask);
-        return ERR;
+    // else, you use the kernel page table
+    pte_t *root;
+    if (user_space) {
+        root = (pte_t *) kalloc(1);
+        if (root == nullptr) {
+            interrupt_restore(mask);
+            return ERR;
+        }
+        kmemset((byte *) root, 0, PAGE_SIZE);
+    } else {
+        root = kernel_page_table;
     }
-    kmemset((byte *) root, 0, PAGE_SIZE);
 
     // allocate proc heap space first to ensure init isn't screwed
     byte *hp = kalloc(n_heap_pages);
     if (hp == nullptr) {
-        kfree((byte *) root, 1);
+        if (user_space) kfree((byte *) root, 1);
         interrupt_restore(mask);
         return ERR;
     }
 
     byte *stk = kalloc(n_stack_pages);
     if (stk == nullptr) {
-        kfree((byte *) root, 1);
+        if (user_space) kfree((byte *) root, 1);
         kfree(hp, n_heap_pages);
         interrupt_restore(mask);
         return ERR;

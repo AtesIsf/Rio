@@ -18,7 +18,7 @@ extern byte urodata_lma;
 extern byte text_end;
 extern byte kernel_end;
 
-static pte_t *kernel_page_table;
+pte_t *kernel_page_table;
 
 void vm_init() {
     kernel_vm_init();
