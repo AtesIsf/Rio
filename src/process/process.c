@@ -77,10 +77,11 @@ syscall create(void *fn, bool user_space, int32 priority,
     }
 
     /* vm here */
+    struct Proc_Image_Data data = (struct Proc_Image_Data) { 0 };
     if (user_space) {
-        status_code result = user_vm_init(root, stk, n_stack_pages,
+        data = user_vm_init(root, stk, n_stack_pages,
                                           hp, n_heap_pages);
-        if (result == ERR) {
+        if (data.image_start == nullptr) {
             kfree((byte *) root, 1);
             kfree(hp, n_heap_pages);
             kfree(stk, n_stack_pages);
@@ -133,7 +134,8 @@ syscall create(void *fn, bool user_space, int32 priority,
     g_process_table[id].heap_start = hp;
     g_process_table[id].n_heap_pages = n_heap_pages;
     g_process_table[id].name = name;
-    g_process_table[id].page_table_root = root;
+    g_process_table[id].page_table_root = root; // nullptr if kernel proc
+    g_process_table[id].data = data; // nullptr image field if kernel proc
     g_process_table[id].priority = priority;
     g_process_table[id].state = PROC_SUSP;
 
@@ -191,6 +193,13 @@ syscall kill(pid id) {
                 g_process_table[id].n_stack_pages);
     kfree(g_process_table[id].heap_start,
                 g_process_table[id].n_heap_pages);
+    if (g_process_table[id].data.image_start != nullptr) {
+        kfree(g_process_table[id].data.image_start,
+                g_process_table[id].data.n_pages);
+    }
+    if (g_process_table[id].page_table_root != nullptr) {
+        kfree((byte *) g_process_table[id].page_table_root, 1);
+    }
 
     // TODO: update as more process states are defined
     switch (g_process_table[id].state) {

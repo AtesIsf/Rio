@@ -91,14 +91,15 @@ void kernel_vm_init() {
 }
 
 /**
- * Generates the VM mapping for a user process. Returns Ok on Success and
- * ERR on failure.
+ * Generates the VM mapping for a user process. Returns pointer to the process
+ * image on success, returns nullptr on error. (inside the returned struct)
  */
 
-status_code user_vm_init(pte_t *root, byte *stack, uint32 n_stack_pages,
-                        byte *heap, uint32 n_heap_pages) {
+struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
+                    uint32 n_stack_pages, byte *heap, uint32 n_heap_pages) {
+    struct Proc_Image_Data data = (struct Proc_Image_Data) { 0 };
     if (root == nullptr || stack == nullptr || heap == nullptr) {
-        return ERR;
+        return data;
     }
 
     status_code result = OK;
@@ -106,36 +107,38 @@ status_code user_vm_init(pte_t *root, byte *stack, uint32 n_stack_pages,
     // mapping stack U | R | W
     result = map_pages(root, (byte *) MAX_VIRT_ADDR - PAGE_SIZE * n_stack_pages,
                        stack, n_stack_pages, PTE_U | PTE_R | PTE_W);
-    if (result == ERR) return ERR;
+    if (result == ERR) return data;
 
     // mapping heap U | R | W
     result = map_pages(root, &udata_end, heap, 
                         n_heap_pages, PTE_U | PTE_R | PTE_W);
-    if (result == ERR) return ERR;
+    if (result == ERR) return data;
 
     /* For these sections below, allocate a page and map virt_addr there */
     uint64 pages_needed = (&udata_end - &utext_start) / PAGE_SIZE;
-    byte *image = kalloc(pages_needed); // TODO: free at kill. leaks memory now
-    if (image == nullptr) return ERR;
+    byte *image = kalloc(pages_needed);
+    if (image == nullptr) return data;
 
     // mapping udata & ubss U | R | W
     result = map_pages(root, &udata_start, &udata_end,
                         (uint64) image + (&udata_start - &utext_start), 
                         PTE_U | PTE_R | PTE_W);
-    if (result == ERR) return ERR;
+    if (result == ERR) return data;
 
     // mapping urodata U | R
     result = map_pages(root, &urodata_start, &urodata_end,
                         (uint64) image + (&urodata_start - &utext_start), 
                         PTE_U | PTE_R);
-    if (result == ERR) return ERR;
+    if (result == ERR) return data;
 
     // mapping utext U | R | X
     result = map_pages(root, &utext_start, &utext_end,
                         (uint64) image, PTE_U | PTE_R | PTE_X);
-    if (result == ERR) return ERR;
+    if (result == ERR) return data;
 
-    return result;
+    data.n_pages = pages_needed;
+    data.image_start = image;
+    return data;
 }
 
 /**

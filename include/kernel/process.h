@@ -3,6 +3,7 @@
 
 #include <kernel/ktypes.h>
 #include <kernel/hardwaredef.h>
+#include <kernel/vm.h>
 
 // constants
 
@@ -31,6 +32,7 @@ enum proc_state : uint8 {
 // id = index
 struct ProcessTableEntry {
     struct Context ctx;
+    struct Proc_Image_Data data;
     byte *stack_base; // not the top of the stack!
     byte *heap_start;
     const char *name;

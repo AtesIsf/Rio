@@ -22,6 +22,12 @@ static constexpr uint64 PTE_U = 1UL << 4; // user-space accessible
 
 extern pte_t *kernel_page_table;
 
+/* returned by user_vm_init */
+struct Proc_Image_Data {
+    byte *image_start;
+    uint64 n_pages;
+};
+
 /* function declerations */
 
 void vm_init();
@@ -29,8 +35,8 @@ void vm_init();
 void kernel_vm_init();
 
 [[nodiscard]]
-status_code user_vm_init(pte_t *root, byte *stack, uint32 n_stack_pages,
-                        byte *heap, uint32 n_heap_pages);
+struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
+                        uint32 n_stack_pages, byte *heap, uint32 n_heap_pages);
 
 [[nodiscard]]
 pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc);
