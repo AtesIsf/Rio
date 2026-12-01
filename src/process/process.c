@@ -134,7 +134,7 @@ syscall create(void *fn, bool user_space, int32 priority,
     g_process_table[id].heap_start = hp;
     g_process_table[id].n_heap_pages = n_heap_pages;
     g_process_table[id].name = name;
-    g_process_table[id].page_table_root = root; // nullptr if kernel proc
+    g_process_table[id].page_table_root = root; // kernel's page if kernel proc
     g_process_table[id].data = data; // nullptr image field if kernel proc
     g_process_table[id].priority = priority;
     g_process_table[id].state = PROC_SUSP;
@@ -197,7 +197,8 @@ syscall kill(pid id) {
         kfree(g_process_table[id].data.image_start,
                 g_process_table[id].data.n_pages);
     }
-    if (g_process_table[id].page_table_root != nullptr) {
+    if (g_process_table[id].page_table_root != nullptr && id != 0
+            && g_process_table[id].page_table_root != kernel_page_table) {
         kfree((byte *) g_process_table[id].page_table_root, 1);
     }
 
