@@ -120,26 +120,29 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
     if (image == nullptr) return data;
 
     // mapping udata & ubss U | R | W
-    result = map_pages(root, &udata_start, &udata_lma,
-                        (uint64) image + (&udata_start - &utext_start), 
-                        PTE_U | PTE_R | PTE_W);
+    result = map_pages(root, &udata_start,
+                       image + (&udata_start - &utext_start),
+                       (&udata_end - &udata_start) / PAGE_SIZE,
+                       PTE_U | PTE_R | PTE_W);
     if (result == ERR) {
         kfree(image, pages_needed);
         return data;
     }
 
     // mapping urodata U | R
-    result = map_pages(root, &urodata_start, &urodata_lma,
-                        (uint64) image + (&urodata_start - &utext_start), 
-                        PTE_U | PTE_R);
+    result = map_pages(root, &urodata_start,
+                       image + (&urodata_start - &utext_start),
+                       (&urodata_end - &urodata_start) / PAGE_SIZE,
+                       PTE_U | PTE_R);
     if (result == ERR) {
         kfree(image, pages_needed);
         return data;
     }
 
     // mapping utext U | R | X
-    result = map_pages(root, &utext_start, &utext_lma,
-                        (uint64) image, PTE_U | PTE_R | PTE_X);
+    result = map_pages(root, &utext_start, image,
+                       (&utext_end - &utext_start) / PAGE_SIZE,
+                       PTE_U | PTE_R | PTE_X);
     if (result == ERR) {
         kfree(image, pages_needed);
         return data;
@@ -148,7 +151,21 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
     // writing necessary blocks into these pages from the linker's actual data
     uint64 bytes;
     ckd_mul(&bytes, pages_needed, PAGE_SIZE);
-    kmemcpy(&utext_start, &utext_lma, bytes);
+    kmemcpy(image, &utext_lma, bytes);
+
+    // creating a page for the trap frame, mapping it to 0x4000'0000 (see vm.h)
+    byte *trap_frame = kalloc(1);
+    if (trap_frame == nullptr) {
+        kfree(image, pages_needed);
+        return data;
+    }
+    result = map_pages(root, (byte *) TRAP_FRAME_ADDR, trap_frame,
+                        1, PTE_U | PTE_R | PTE_W);
+    if (result == ERR) {
+        kfree(trap_frame, 1);
+        kfree(image, pages_needed);
+        return data;
+    }
 
     /* Map IO & Physical RAM (Kernel) -- see vm.h */
     // using map_pages would make the kernel panic as the regions are
@@ -156,8 +173,9 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
     root[0] = kernel_page_table[0];
     root[2] = kernel_page_table[2];
 
-    data.n_pages = pages_needed;
     data.image_start = image;
+    data.trap_frame_page = trap_frame;
+    data.n_pages = pages_needed;
     return data;
 }
 

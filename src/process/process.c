@@ -204,6 +204,9 @@ syscall kill(pid id) {
         kfree(g_process_table[id].data.image_start,
                 g_process_table[id].data.n_pages);
     }
+    if (g_process_table[id].data.trap_frame_page != nullptr) {
+        kfree(g_process_table[id].data.trap_frame_page, 1);
+    }
     if (g_process_table[id].page_table_root != nullptr && id != 0
             && g_process_table[id].page_table_root != kernel_page_table) {
         status_code val = free_page_table(g_process_table[id].page_table_root);
