@@ -66,7 +66,6 @@ syscall create(void *fn, bool user_space, int32 priority,
         if (user_space) {
             status_code result = free_page_table(root);
             if (result == ERR) panic("create: PTE free fail after heap fail");
-            kfree((byte *) root, 1);
         }
         interrupt_restore(mask);
         return ERR;
@@ -77,7 +76,6 @@ syscall create(void *fn, bool user_space, int32 priority,
         if (user_space) {
             status_code result = free_page_table(root);
             if (result == ERR) panic("create: PTE free fail after heap fail");
-            kfree((byte *) root, 1);
         }
         kfree(hp, n_heap_pages);
         interrupt_restore(mask);
@@ -92,7 +90,6 @@ syscall create(void *fn, bool user_space, int32 priority,
         if (data.image_start == nullptr) {
             status_code result = free_page_table(root);
             if (result == ERR) panic("create: PTE free fail after heap fail");
-            kfree((byte *) root, 1);
             kfree(hp, n_heap_pages);
             kfree(stk, n_stack_pages);
             interrupt_restore(mask);
@@ -213,7 +210,6 @@ syscall kill(pid id) {
         if (val == ERR) {
             panic("kill: couldn't free page table entries");
         }
-        kfree((byte *) g_process_table[id].page_table_root, 1);
     }
 
     // TODO: update as more process states are defined

@@ -173,7 +173,7 @@ status_code free_page_table(pte_t *root) {
         return ERR;
     }
 
-    return OK;
+    return kfree((byte *) root, 1);
 }
 
 /**
