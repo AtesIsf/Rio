@@ -19,7 +19,8 @@ process init(void) {
     test_timed();
     test_memory();
     test_vm();
-    test_kprint(); // last: may crash the kernel
+    test_kprint(); // may crash the kernel
+    test_uvm(); // last: user_vm_init panics until Phase 0.2
 
     kputs("\n============================");
     kputs("    TEST RESULT SUMMARY    ");

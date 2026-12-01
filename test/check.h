@@ -15,6 +15,7 @@ void test_semaphore(void);
 void test_timed(void);
 void test_memory(void);
 void test_vm(void);
+void test_uvm(void);
 void test_kprint(void);
 
 // cond is evaluated once; keep cleanup out of cond so && cannot skip it.

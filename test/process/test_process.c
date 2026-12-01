@@ -108,6 +108,24 @@ static void kill_ready_dequeues(void) {
           k == OK && empty && gone && !g_ran);
 }
 
+static void kill_kernel_thread_keeps_table(void) {
+    pid p = create(noop, false, 10, 1, 1, "kt", 0);
+    struct ProcessTableEntry *e = &g_process_table[p];
+    bool shared = validpid(p) && e->page_table_root == kernel_page_table
+               && e->data.image_start == nullptr && e->data.n_pages == 0;
+
+    status_code k = kill(p);
+    // shortcut: assumes first-fit; kernel_page_table is the first kalloc
+    byte *a = kalloc(1);
+    bool kept = a != (byte *) kernel_page_table;
+    if (kept) {
+        kfree(a, 1);
+    }
+
+    CHECK("kernel_thread_uses_kernel_table", shared);
+    CHECK("kill_kernel_thread_keeps_kernel_table", k == OK && kept);
+}
+
 static void table_exhaustion(void) {
     pid ids[N_PROCS];
     int32 free_slots = 0;
@@ -167,6 +185,7 @@ void test_process(void) {
     kill_rejects_bad_targets();
     args_and_exit();
     kill_ready_dequeues();
+    kill_kernel_thread_keeps_table();
     table_exhaustion();
     create_failure_leaks_heap();
     create_heap_fail_no_side_effects();

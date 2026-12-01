@@ -1,6 +1,9 @@
 #include "check.h"
 
-extern byte text_end; // provided by linker
+// provided by linker
+extern byte text_end, kernel_end;
+extern byte utext_start, urodata_start, udata_start, udata_end;
+extern byte utext_lma, urodata_lma, udata_lma;
 
 // distinct VPN[2], VPN[1], VPN[0] (3, 5, 7) expose level mix-ups
 #define VA ((byte *) ((3UL << 30) | (5UL << 21) | (7UL << 12)))
@@ -12,6 +15,31 @@ static pte_t *new_root(void) {
     pte_t *t = (pte_t *) kalloc(1);
     kmemset((byte *) t, 0, PAGE_SIZE);
     return t;
+}
+
+static process noop(void) {
+    return OK;
+}
+
+static bool maps_to(pte_t *root, byte *va, byte *pa, uint64 perm) {
+    pte_t *p = pte_walk(root, va, false);
+    return p != nullptr && PTE2PA(*p) == (uint64) pa
+        && (*p & PERM) == (PTE_V | perm);
+}
+
+// L1 and L0 tables on the walk to va; false if va is unmapped
+static bool walk_tables(pte_t *root, byte *va, byte *t[2]) {
+    pte_t *p = pte_walk(root, va, false);
+    t[0] = (byte *) PTE2PA(root[VPN_INDEX(2, va)]);
+    t[1] = (byte *) PAGE_ROUND_DOWN((uint64) p);
+    return p != nullptr;
+}
+
+// double free is ERR; a leaked table is reclaimed (OK) instead
+static bool tables_freed(byte *t[2]) {
+    bool a = kfree(t[0], 1) == ERR;
+    bool b = kfree(t[1], 1) == ERR;
+    return a && b;
 }
 
 static bool is_empty(pte_t *t) {
@@ -145,6 +173,53 @@ static void map_exact(void) {
     CHECK("map_pages_maps_exactly_n", ok);
 }
 
+static void user_image_layout(void) {
+    uint64 ro = &urodata_start - &utext_start;
+    uint64 da = &udata_start - &utext_start;
+    uint64 total = &udata_end - &utext_start;
+
+    bool ok = (uint64) &utext_start == VIRT_USER_BASE
+           && (uint64) &utext_lma % PAGE_SIZE == 0
+           && (uint64) (&urodata_lma - &utext_lma) == ro
+           && (uint64) (&udata_lma - &utext_lma) == da
+           && (uint64) &utext_lma + total <= (uint64) &kernel_end;
+
+    CHECK("user_image_lma_mirrors_vma", ok);
+}
+
+static void free_table(void) {
+    pte_t *root = new_root();
+    pte_t *s0 = new_root();
+    pte_t *s2 = new_root();
+    byte *leaf = kalloc(1);
+    byte *top = (byte *) (MAX_VIRT_ADDR - PAGE_SIZE);
+    byte *lo[2], *hi[2];
+
+    bool ok = root && s0 && s2 && leaf;
+    if (ok) {
+        root[0] = PA2PTE(s0) | PTE_V;
+        root[2] = PA2PTE(s2) | PTE_V;
+        ok &= map_pages(root, (byte *) VIRT_USER_BASE, leaf, 1,
+                        PTE_U | PTE_R) == OK;
+        ok &= map_pages(root, top, leaf, 1, PTE_U | PTE_R) == OK;
+        ok &= walk_tables(root, (byte *) VIRT_USER_BASE, lo);
+        ok &= walk_tables(root, top, hi);
+        ok &= free_page_table(root) == OK;
+
+        CHECK("free_page_table_frees_root", kfree((byte *) root, 1) == ERR);
+        CHECK("free_page_table_frees_private_tables",
+              ok && tables_freed(lo) && tables_freed(hi));
+        // spared slots stay allocated, so the first free succeeds
+        CHECK("free_page_table_spares_slots_0_2",
+              kfree((byte *) s0, 1) == OK && kfree((byte *) s2, 1) == OK);
+    } else {
+        CHECK("free_page_table_setup", false);
+        kfree((byte *) s0, 1);
+        kfree((byte *) s2, 1);
+    }
+    kfree(leaf, 1);
+}
+
 void test_vm(void) {
     satp_mode();
     kernel_wx();
@@ -155,4 +230,61 @@ void test_vm(void) {
     map_bad_args();
     map_zero_pages();
     map_exact();
+    user_image_layout();
+    free_table();
+}
+
+void test_uvm(void) {
+    pid a = create(noop, true, 10, 2, 1, "ua", 0);
+    pid b = create(noop, true, 10, 2, 1, "ub", 0);
+    CHECK("create_user_proc", validpid(a) && validpid(b));
+    if (!validpid(a) || !validpid(b)) {
+        return;
+    }
+
+    struct ProcessTableEntry *ea = &g_process_table[a];
+    struct ProcessTableEntry *eb = &g_process_table[b];
+    pte_t *r = ea->page_table_root, *rb = eb->page_table_root;
+    byte *img = ea->data.image_start, *imb = eb->data.image_start;
+    byte *stk = ea->stack_base, *hp = ea->heap_start;
+    byte *top = (byte *) (MAX_VIRT_ADDR - PAGE_SIZE);
+    uint64 n = (&udata_end - &utext_start) / PAGE_SIZE;
+    uint64 off_ro = &urodata_start - &utext_start;
+    uint64 off_d = &udata_start - &utext_start;
+    uint64 rw = PTE_U | PTE_R | PTE_W;
+
+    bool slots = r != kernel_page_table && r[0] == kernel_page_table[0]
+              && r[2] == kernel_page_table[2];
+    for (uint64 i = 0; i < PAGE_SIZE / sizeof(pte_t); i++) {
+        slots &= ((r[i] & PTE_V) != 0) == (i == 0 || i == 2 || i == 3
+                                           || i == 255);
+    }
+    CHECK("uvm_root_layout_shares_kernel_slots", slots);
+
+    bool image = ea->data.n_pages == n
+              && maps_to(r, &utext_start, img, PTE_U | PTE_R | PTE_X)
+              && maps_to(r, &urodata_start, img + off_ro, PTE_U | PTE_R)
+              && maps_to(r, &udata_start, img + off_d, rw);
+    for (uint64 i = 0; image && i < n * PAGE_SIZE; i++) {
+        image &= img[i] == (&utext_lma)[i];
+    }
+    CHECK("uvm_image_private_copy_of_lma", image);
+
+    CHECK("uvm_udata_private_per_process",
+          imb != img && maps_to(rb, &udata_start, imb + off_d, rw));
+
+    pte_t *guard = pte_walk(r, top - 2 * PAGE_SIZE, false);
+    CHECK("uvm_stack_heap_and_guard",
+          maps_to(r, top, stk + PAGE_SIZE, rw)
+          && maps_to(r, top - PAGE_SIZE, stk, rw)
+          && (guard == nullptr || (*guard & PTE_V) == 0)
+          && maps_to(r, &udata_end, hp, rw));
+
+    byte *lo[2], *hi[2];
+    bool walked = walk_tables(r, &utext_start, lo) & walk_tables(r, top, hi);
+    bool k = kill(a) == OK;
+    bool freed = kfree((byte *) r, 1) == ERR && kfree(img, n) == ERR;
+    CHECK("kill_user_proc_frees_tables_and_image",
+          walked && k && freed && tables_freed(lo) && tables_freed(hi));
+    kill(b);
 }
