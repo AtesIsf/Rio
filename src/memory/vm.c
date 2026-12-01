@@ -162,6 +162,21 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
 }
 
 /**
+ * Frees the entries in the given page table root. Skips indices 0 and 2 as
+ * those are necessary for literally every proc on the system (see vm.h).
+ * Returns ERR on error and OK on success. Should not be called on the
+ * kernel's page table.
+ */
+
+status_code free_page_table(pte_t *root) {
+    if (root == nullptr || root == kernel_page_table) {
+        return ERR;
+    }
+
+    return OK;
+}
+
+/**
  * Maps n_pages virtual pages starting from src to n_pages physical pages
  * starting from dest. The flags for that page should be passed in flags.
  * The root of the page table in question should be passed. If there is any

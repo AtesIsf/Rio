@@ -63,14 +63,22 @@ syscall create(void *fn, bool user_space, int32 priority,
     // allocate proc heap space first to ensure init isn't screwed
     byte *hp = kalloc(n_heap_pages);
     if (hp == nullptr) {
-        if (user_space) kfree((byte *) root, 1);
+        if (user_space) {
+            status_code result = free_page_table(root);
+            if (result == ERR) panic("create: PTE free fail after heap fail");
+            kfree((byte *) root, 1);
+        }
         interrupt_restore(mask);
         return ERR;
     }
 
     byte *stk = kalloc(n_stack_pages);
     if (stk == nullptr) {
-        if (user_space) kfree((byte *) root, 1);
+        if (user_space) {
+            status_code result = free_page_table(root);
+            if (result == ERR) panic("create: PTE free fail after heap fail");
+            kfree((byte *) root, 1);
+        }
         kfree(hp, n_heap_pages);
         interrupt_restore(mask);
         return ERR;
@@ -82,6 +90,8 @@ syscall create(void *fn, bool user_space, int32 priority,
         data = user_vm_init(root, stk, n_stack_pages,
                                           hp, n_heap_pages);
         if (data.image_start == nullptr) {
+            status_code result = free_page_table(root);
+            if (result == ERR) panic("create: PTE free fail after heap fail");
             kfree((byte *) root, 1);
             kfree(hp, n_heap_pages);
             kfree(stk, n_stack_pages);
@@ -199,6 +209,10 @@ syscall kill(pid id) {
     }
     if (g_process_table[id].page_table_root != nullptr && id != 0
             && g_process_table[id].page_table_root != kernel_page_table) {
+        status_code val = free_page_table(g_process_table[id].page_table_root);
+        if (val == ERR) {
+            panic("kill: couldn't free page table entries");
+        }
         kfree((byte *) g_process_table[id].page_table_root, 1);
     }
 

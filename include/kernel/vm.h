@@ -53,6 +53,9 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
                         uint32 n_stack_pages, byte *heap, uint32 n_heap_pages);
 
 [[nodiscard]]
+status_code free_page_table(pte_t *root);
+
+[[nodiscard]]
 pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc);
 
 [[nodiscard]]
