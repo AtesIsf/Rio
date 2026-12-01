@@ -120,19 +120,19 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
     if (image == nullptr) return data;
 
     // mapping udata & ubss U | R | W
-    result = map_pages(root, &udata_start, &udata_end,
+    result = map_pages(root, &udata_start, &udata_lma,
                         (uint64) image + (&udata_start - &utext_start), 
                         PTE_U | PTE_R | PTE_W);
     if (result == ERR) return data;
 
     // mapping urodata U | R
-    result = map_pages(root, &urodata_start, &urodata_end,
+    result = map_pages(root, &urodata_start, &urodata_lma,
                         (uint64) image + (&urodata_start - &utext_start), 
                         PTE_U | PTE_R);
     if (result == ERR) return data;
 
     // mapping utext U | R | X
-    result = map_pages(root, &utext_start, &utext_end,
+    result = map_pages(root, &utext_start, &utext_lma,
                         (uint64) image, PTE_U | PTE_R | PTE_X);
     if (result == ERR) return data;
 
