@@ -22,6 +22,20 @@ static constexpr uint64 PTE_U = 1UL << 4; // user-space accessible
 
 extern pte_t *kernel_page_table;
 
+/**
+ * Page table layout for user procs:
+ * Index    |       range               |       includes
+ * 0        | 0x0000'0000 - 0x3FFF'FFFF |   Magic IO Addresses
+ * 1        | 0x4000'0000 - 0x7000'0000 |   Unused
+ * 2        | 0x8000'0000 - 0xBFFF'FFFF |   Physical RAM (kernel + data)
+ * 3        | 0xC000'0000 - ...         |   User Image + heap start
+ * 255      | Below 1 << 38 (sv39 limit)|   User stack
+ *
+ * So, the kernel page table's indices 0 & 2 are mapped to every user proc.
+ * This allows interrupt handling without flushing the TLB, unlike the xv6
+ * trampoline page. Apparently this is like what Linux does as well.
+ */
+
 /* returned by user_vm_init */
 struct Proc_Image_Data {
     byte *image_start;

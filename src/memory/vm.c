@@ -145,6 +145,17 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
         return data;
     }
 
+    // writing necessary blocks into these pages from the linker's actual data
+    uint64 bytes;
+    ckd_mul(&bytes, pages_needed, PAGE_SIZE);
+    kmemcpy(&utext_start, &utext_lma, bytes);
+
+    /* Map IO & Physical RAM (Kernel) -- see vm.h */
+    // using map_pages would make the kernel panic as the regions are
+    // already mapped because of kernel_vm_init() -- safe since no PTE_U
+    root[0] = kernel_page_table[0];
+    root[2] = kernel_page_table[2];
+
     data.n_pages = pages_needed;
     data.image_start = image;
     return data;
