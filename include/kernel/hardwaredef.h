@@ -161,6 +161,11 @@ static inline void write_sstatus(uint64 val) {
     __asm__ volatile("csrw sstatus, %0" : : "r"(val));
 }
 
+static inline void clear_sstatus(uint64 val)
+{
+  __asm__ volatile("csrc sstatus, %0" ::"rK"(val) : "memory");
+}
+
 static inline uint64 read_stval() {
     uint64 val;
     __asm__ volatile("csrr %0, stval" : "=r"(val));

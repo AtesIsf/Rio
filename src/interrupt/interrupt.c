@@ -6,6 +6,7 @@ void interrupts_init() {
     interrupt_handler_table[0] = nullptr;
     interrupt_handler_table[1] = handler_clock;
     interrupt_handler_table[2] = handler_page_fault;
+    interrupt_handler_table[3] = handler_syscall;
     write_stvec((uint64) dispatch_interrupt);
     // Moved at the end of the init sequence in kernel.c
     // write_sstatus(SSTATUS_SIE);
@@ -68,6 +69,41 @@ irq get_irq() {
 }
 
 /**
+ * Handles user-space interrupts. This means both errors and syscalls.
+ * Called from and returns to usertrap.s. Loosely inspired by xv6.
+ */
+
+void handler_user_trap() {
+    if ((read_sstatus() & SSTATUS_SPP) != 0) {
+        panic("handler_user_trap: somehow got here from s-mode");
+    }
+
+    write_stvec((uint64) dispatch_interrupt);
+
+    handle_interrupt();
+
+    /* Basically xv6's prepare_return from here */
+    clear_sstatus(SSTATUS_SPIE);
+
+    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
+
+    write_stvec((uint64) usertrap);
+
+    // setup trapframe
+    struct TrapFrame *frame = (struct TrapFrame *) TRAP_FRAME_ADDR;
+    frame->kernel_sp = ((uint64) proc->kernel_stack) + PAGE_SIZE;
+    frame->kernel_trap = (uint64) handler_user_trap; 
+
+    frame->sepc += 4; // prevents forever loop by advancing user pc
+    write_sepc(frame->sepc);
+
+    uint64 mode = read_sstatus();
+    mode &= ~SSTATUS_SPP; // back to user mode
+    mode |= SSTATUS_SPIE; // restore interrupts
+    write_sstatus(mode);
+}
+
+/**
  * Handles a clock interrupt. Every 20ms, a context switch occurs.
  */
 status_code handler_clock() {
@@ -84,20 +120,15 @@ status_code handler_clock() {
     return OK;
 }
 
-/**
- * Handles user-space interrupts. This means both errors and syscalls.
- * Called from and returns to usertrap.s.
- * Returns OK on success and ERR on failure.
- */
-
-status_code handler_user_trap() {
-    return OK;
-}
-
 status_code handler_page_fault() {
     kprintf("\nPage Fault:\n\tOccurred at: %x\n\tCause: %x\n",
             read_sepc(), read_stval());
     kill(curr_pid);
+    return OK;
+}
+
+status_code handler_syscall() {
+    kputs("syscall");
     return OK;
 }
 

@@ -38,11 +38,13 @@ status_code handle_interrupt();
 [[nodiscard]]
 irq get_irq();
 
+void handler_user_trap();
+
 status_code handler_clock();
 
 status_code handler_page_fault();
 
-status_code handler_user_trap();
+status_code handler_syscall();
 
 /* inline functions from here */
 
