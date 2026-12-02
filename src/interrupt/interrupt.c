@@ -6,6 +6,7 @@ void interrupts_init() {
     interrupt_handler_table[0] = nullptr;
     interrupt_handler_table[1] = handler_clock;
     interrupt_handler_table[2] = handler_page_fault;
+    interrupt_handler_table[3] = handler_user_trap;
     write_stvec((uint64) dispatch_interrupt);
     // Moved at the end of the init sequence in kernel.c
     // write_sstatus(SSTATUS_SIE);
@@ -50,8 +51,11 @@ irq get_irq() {
 
     case SCAUSE_SOFTWARE: // unused for now
         break;
-    case SCAUSE_PG_FAULT: // unused for now
+    case SCAUSE_PG_FAULT:
         code = IRQ_PG_FAULT;
+        break;
+    case SCAUSE_USER_TRAP:
+        code = IRQ_USER_TRAP;
         break;
     default:
         kprintf("\n[Warning] Unknown scause value: %x\n", cause);
@@ -78,11 +82,18 @@ status_code handler_clock() {
     return OK;
 }
 
-[[noreturn]]
+/**
+ * Handles user-space interrupts. Returns OK on success and ERR on failure.
+ */
+
+status_code handler_user_trap() {
+    return OK;
+}
+
 status_code handler_page_fault() {
     kprintf("\nPage Fault:\n\tOccurred at: %x\n\tCause: %x\n",
             read_sepc(), read_stval());
-    panic("page fault");
-    // return OK;
+    kill(curr_pid);
+    return OK;
 }
 

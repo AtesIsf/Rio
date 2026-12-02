@@ -86,6 +86,8 @@ struct TrapFrame {
     uint64 t4;
     uint64 t5;
     uint64 t6;
+    // to much refactoring if I move this to the top
+    uint64 kernel_trap;
 };
 
 static constexpr uint64 TRAP_FRAME_ADDR = 0x4000'0000;

@@ -17,6 +17,7 @@ typedef enum irq : uint8 {
     IRQ_UNKNOWN     = 0,
     IRQ_CLOCK       = 1,
     IRQ_PG_FAULT    = 2,
+    IRQ_USER_TRAP   = 3,
     IRQ_COUNT, // keep last: sizes the handler table
 } irq;
 
@@ -31,6 +32,7 @@ extern void dispatch_interrupt();
 
 void interrupts_init();
 
+
 status_code handle_interrupt();
 
 [[nodiscard]]
@@ -39,6 +41,8 @@ irq get_irq();
 status_code handler_clock();
 
 status_code handler_page_fault();
+
+status_code handler_user_trap();
 
 /* inline functions from here */
 

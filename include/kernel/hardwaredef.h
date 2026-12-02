@@ -104,6 +104,8 @@ static constexpr uint64 SCAUSE_SOFTWARE = 0x8000000000000001UL;
 static constexpr uint64 SCAUSE_TIMER    = 0x8000000000000005UL;
 // Supervisor external interrupt
 static constexpr uint64 SCAUSE_EXTERNAL = 0x8000000000000009UL;
+// user-space interrupts
+static constexpr uint64 SCAUSE_USER_TRAP = 8;
 // Supervisor external interrupt
 static constexpr uint64 SCAUSE_PG_FAULT = 15;
 
