@@ -2,6 +2,10 @@
 
 #include <stdckdint.h>
 
+/* exported by the linker, needed by kill */
+extern byte utext_start;
+extern byte udata_end;
+
 /**
  * process_table_init() must be called on startup!
  */
@@ -209,10 +213,23 @@ syscall kill(pid id) {
     }
     if (g_process_table[id].page_table_root != nullptr && id != 0
             && g_process_table[id].page_table_root != kernel_page_table) {
-        status_code val = free_page_table(g_process_table[id].page_table_root);
-        if (val == ERR) {
-            panic("kill: couldn't free page table entries");
-        }
+
+        pte_t *root = g_process_table[id].page_table_root;
+        uint64 n_image_pages = g_process_table[id].data.n_pages;
+        uint64 n_stack_pages = g_process_table[id].n_stack_pages;
+        uint64 n_heap_pages = g_process_table[id].n_heap_pages;
+
+        status_code val = unmap_pages(root, &utext_start, n_image_pages, false);
+        if (val == ERR) panic("kill: can't unmap user proc image");
+
+        val = unmap_pages(root, &udata_end, n_heap_pages, false);
+        if (val == ERR) panic("kill: can't unmap user proc heap");
+
+        val = unmap_pages(root, (byte *) MAX_VIRT_ADDR, n_stack_pages, false);
+        if (val == ERR) panic("kill: can't unmap user proc stack");
+
+        val = free_page_table(root);
+        if (val == ERR) panic("kill: couldn't free page table entries");
     }
 
     // TODO: update as more process states are defined

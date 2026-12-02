@@ -179,6 +179,34 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
     return data;
 }
 
+// only to be used by free_page_table()
+static status_code free_page_table_helper(pte_t *root, uint64 level) {
+    if (root == nullptr || root == kernel_page_table) {
+        return ERR;
+    }
+
+    // each level has 512 pte's
+    for (uint64 i = 0; i < 512; i++) {
+        if (level == 0 && (i == 0 || i == 2)) continue; // magic IO & kernel
+        
+        pte_t pte = root[i];
+        if ((pte & PTE_V) == 0) continue; // pass invalid 
+
+        // this means it has children
+        if ((pte & (PTE_R | PTE_W | PTE_X)) == 0) {
+            // PTE2PA means get the pointer in this PTE intuitively
+            pte_t *child = (pte_t *) PTE2PA(pte);
+            status_code result = free_page_table_helper(child, level + 1);
+            if (result == ERR) {
+                panic("free_page_table: unrecoverable fail");
+            }
+            root[i] = 0;
+        }
+    }
+
+    return kfree((byte *) root, 1);
+}
+
 /**
  * Frees the entries in the given page table root. Skips indices 0 and 2 as
  * those are necessary for literally every proc on the system (see vm.h).
@@ -186,12 +214,45 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
  * kernel's page table.
  */
 
+
 status_code free_page_table(pte_t *root) {
-    if (root == nullptr || root == kernel_page_table) {
+    return free_page_table_helper(root, 0);
+}
+
+/**
+ * Inverse of map_pages. Unmaps n_pages pages starting from virtual address
+ * addr. Returns OK on success and ERR on failure. Frees pages
+ * if th given free = true. Inspired by xv6's approach.
+ */
+
+status_code unmap_pages(pte_t *table, byte *addr, uint64 n_pages, bool free) {
+    if (table == nullptr || addr == nullptr || (uint64) addr % PAGE_SIZE != 0) {
         return ERR;
     }
 
-    return kfree((byte *) root, 1);
+    uint64 va = (uint64) addr;
+    uint64 end_addr;
+    bool overflows = ckd_mul(&end_addr, n_pages, PAGE_SIZE);
+    if (overflows) {
+        return ERR;
+    }
+    overflows = ckd_add(&end_addr, end_addr, va);
+    if (overflows) {
+        return ERR;
+    }
+
+    for (; va < end_addr; va += PAGE_SIZE) {
+        pte_t *pte = pte_walk(table, (byte *) va, false);
+        if (pte == nullptr || (*pte & PTE_V) == 0) continue; // unallocated
+
+        if (free) {
+            byte *pa = (byte *) PTE2PA(*pte);
+            kfree(pa, 1);
+        }
+        *pte = 0;
+    }
+
+    return OK;
 }
 
 /**
