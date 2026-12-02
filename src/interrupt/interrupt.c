@@ -54,8 +54,8 @@ irq get_irq() {
     case SCAUSE_PG_FAULT:
         code = IRQ_PG_FAULT;
         break;
-    case SCAUSE_USER_TRAP:
-        code = IRQ_USER_TRAP;
+    case SCAUSE_SYSCALL:
+        code = IRQ_SYSCALL;
         break;
     default:
         kprintf("\n[Warning] Unknown scause value: %x\n", cause);
