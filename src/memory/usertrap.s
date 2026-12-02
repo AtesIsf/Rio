@@ -13,9 +13,6 @@ usertrap:
     li a0, TRAP_FRAME_ADDR
 
     # save the struct TrapFrame
-    # sd sp, 0(a0)
-    csrr t0, sepc
-    sd t0, 8(a0)
     
     sd ra, 16(a0)
     sd sp, 24(a0)
@@ -48,6 +45,10 @@ usertrap:
     sd t4, 240(a0)
     sd t5, 248(a0)
     sd t6, 256(a0)
+
+    # sepc -> cant be done before t0 was saved
+    csrr t0, sepc
+    sd t0, 8(a0)
 
     # now, load in a0 into the trapframe
     csrr t0, sscratch
