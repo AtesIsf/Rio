@@ -6,7 +6,6 @@ void interrupts_init() {
     interrupt_handler_table[0] = nullptr;
     interrupt_handler_table[1] = handler_clock;
     interrupt_handler_table[2] = handler_page_fault;
-    interrupt_handler_table[3] = handler_user_trap;
     write_stvec((uint64) dispatch_interrupt);
     // Moved at the end of the init sequence in kernel.c
     // write_sstatus(SSTATUS_SIE);
@@ -87,6 +86,7 @@ status_code handler_clock() {
 
 /**
  * Handles user-space interrupts. This means both errors and syscalls.
+ * Called from and returns to usertrap.s.
  * Returns OK on success and ERR on failure.
  */
 
