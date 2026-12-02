@@ -34,6 +34,7 @@ struct ProcessTableEntry {
     struct Context ctx;
     struct ProcImageData data;
     byte *stack_base; // not the top of the stack!
+    byte *kernel_stack; // used while the proc is at kernel space, unmapped
     byte *heap_start;
     const char *name;
     pte_t *page_table_root;
