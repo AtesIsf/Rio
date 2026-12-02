@@ -107,7 +107,9 @@ static constexpr uint64 SCAUSE_EXTERNAL = 0x8000000000000009UL;
 // user-space interrupts
 static constexpr uint64 SCAUSE_SYSCALL = 8;
 // Supervisor external interrupt
-static constexpr uint64 SCAUSE_PG_FAULT = 15;
+static constexpr uint64 SCAUSE_INSTRUCTION_PF = 12;
+static constexpr uint64 SCAUSE_LOAD_PF = 13;
+static constexpr uint64 SCAUSE_STORE_PF = 15;
 
 static inline uint64 read_stvec() {
     uint64 val;

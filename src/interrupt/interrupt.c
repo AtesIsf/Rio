@@ -51,7 +51,10 @@ irq get_irq() {
 
     case SCAUSE_SOFTWARE: // unused for now
         break;
-    case SCAUSE_PG_FAULT:
+    // TODO: you may wanna break this up later
+    case SCAUSE_INSTRUCTION_PF:
+    case SCAUSE_LOAD_PF:
+    case SCAUSE_STORE_PF:
         code = IRQ_PG_FAULT;
         break;
     case SCAUSE_SYSCALL:
@@ -83,7 +86,8 @@ status_code handler_clock() {
 }
 
 /**
- * Handles user-space interrupts. Returns OK on success and ERR on failure.
+ * Handles user-space interrupts. This means both errors and syscalls.
+ * Returns OK on success and ERR on failure.
  */
 
 status_code handler_user_trap() {
