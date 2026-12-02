@@ -123,7 +123,14 @@ status_code handler_clock() {
 status_code handler_page_fault() {
     kprintf("\nPage Fault:\n\tOccurred at: %x\n\tCause: %x\n",
             read_sepc(), read_stval());
-    kill(curr_pid);
+    uint64 val = read_sstatus();
+
+    // user space or kernel space?
+    if ((val & SSTATUS_SPP) == 0) {
+        kill(curr_pid);
+    } else {
+        panic("kernel space page fault");
+    }
     return OK;
 }
 
