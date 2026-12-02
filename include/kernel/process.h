@@ -32,7 +32,7 @@ enum proc_state : uint8 {
 // id = index
 struct ProcessTableEntry {
     struct Context ctx;
-    struct Proc_Image_Data data;
+    struct ProcImageData data;
     byte *stack_base; // not the top of the stack!
     byte *heap_start;
     const char *name;

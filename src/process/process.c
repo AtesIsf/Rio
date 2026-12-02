@@ -87,7 +87,7 @@ syscall create(void *fn, bool user_space, int32 priority,
     }
 
     /* vm here */
-    struct Proc_Image_Data data = (struct Proc_Image_Data) { 0 };
+    struct ProcImageData data = (struct ProcImageData) { 0 };
     if (user_space) {
         data = user_vm_init(root, stk, n_stack_pages,
                                           hp, n_heap_pages);
