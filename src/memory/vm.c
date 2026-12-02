@@ -95,9 +95,9 @@ void kernel_vm_init() {
  * image on success, returns nullptr on error. (inside the returned struct)
  */
 
-struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
+struct ProcImageData user_vm_init(pte_t *root, byte *stack,
                     uint32 n_stack_pages, byte *heap, uint32 n_heap_pages) {
-    struct Proc_Image_Data data = (struct Proc_Image_Data) { 0 };
+    struct ProcImageData data = (struct ProcImageData) { 0 };
     if (root == nullptr || stack == nullptr || heap == nullptr) {
         return data;
     }
@@ -160,7 +160,7 @@ struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
         return data;
     }
     result = map_pages(root, (byte *) TRAP_FRAME_ADDR, trap_frame,
-                        1, PTE_U | PTE_R | PTE_W);
+                        1, PTE_R | PTE_W); // shouldn't be PTE_U, handled in S
     if (result == ERR) {
         kfree(trap_frame, 1);
         kfree(image, pages_needed);

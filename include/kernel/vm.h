@@ -13,8 +13,6 @@ static constexpr uint64 MAX_VIRT_ADDR = 1UL << (9 + 9 + 9 + 12 - 1);
 // This ensures user space is always 2GiB apart from kernel, so no access
 static constexpr uint64 VIRT_USER_BASE = 0xC000'0000;
 
-static constexpr uint64 TRAP_FRAME_ADDR = 0x4000'0000;
-
 /* PTE flags */
 static constexpr uint64 PTE_V = 1UL << 0; // valid
 static constexpr uint64 PTE_R = 1UL << 1; // readable
@@ -39,7 +37,7 @@ extern pte_t *kernel_page_table;
  */
 
 /* returned by user_vm_init */
-struct Proc_Image_Data {
+struct ProcImageData {
     byte *image_start;
     byte *trap_frame_page;
     uint64 n_pages;
@@ -50,7 +48,7 @@ struct Proc_Image_Data {
  * Sits in the page starting at 0x4000'0000 by itself
  */ 
 
-struct Trap_Frame {
+struct TrapFrame {
    uint64 kernel_trap;   // usertrap()
    uint64 sepc;          // saved user program counter
    uint64 ra;
@@ -86,6 +84,9 @@ struct Trap_Frame {
    uint64 t6;
 };
 
+static constexpr uint64 TRAP_FRAME_ADDR = 0x4000'0000;
+extern void usertrap(struct TrapFrame *data);
+
 /* function declerations */
 
 void vm_init();
@@ -93,7 +94,7 @@ void vm_init();
 void kernel_vm_init();
 
 [[nodiscard]]
-struct Proc_Image_Data user_vm_init(pte_t *root, byte *stack,
+struct ProcImageData user_vm_init(pte_t *root, byte *stack,
                         uint32 n_stack_pages, byte *heap, uint32 n_heap_pages);
 
 [[nodiscard]]
