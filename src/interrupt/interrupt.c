@@ -124,7 +124,7 @@ status_code handler_clock() {
 }
 
 status_code handler_page_fault() {
-    kprintf("\nPage Fault:\n\tOccurred at: %x\n\tCause: %x\n",
+    kprintf("\nPage Fault:\n\tOccurred at: 0x%x\n\tCause: 0x%x\n",
             read_sepc(), read_stval());
     uint64 val = read_sstatus();
 
