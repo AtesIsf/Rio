@@ -129,8 +129,9 @@ syscall create(void *fn, bool user_space, int32 priority,
         // populate with fake trap frame for the first run
         struct TrapFrame *frame = (struct TrapFrame *) data.trap_frame_page;
         kmemset((byte *) frame, 0, sizeof(struct TrapFrame));
-        frame->sepc = (uint64) &utext_start;
+        frame->sepc = (uint64) fn;
         frame->sp = MAX_VIRT_ADDR;
+        frame->ra = (uint64) user_proc_exit;
 
         ctx->sstatus = 0;
         ctx->sp = (uint64) kernel_stack + PAGE_SIZE;

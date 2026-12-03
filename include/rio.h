@@ -31,5 +31,6 @@
 // the cswtch() wrapper used by create
 extern void first_run_wrapper();
 extern void first_user_run();
+extern void user_proc_exit();
 
 #endif
