@@ -94,9 +94,6 @@ static constexpr uint64 SSTATUS_SIE  = 1UL << 1;
 // User Interrupt Enable
 static constexpr uint64 SSTATUS_UIE  = 1UL << 0;
 
-// on first run, interrupts are enabled and the function returns to s-mode
-static constexpr uint64 INITIAL_PROCESS_SSTATUS = SSTATUS_SIE | SSTATUS_SPP;
-
 /* scause Definitions, from page 71 of the Priviledged ISA pdf */
 // Supervisor software interrupt
 static constexpr uint64 SCAUSE_SOFTWARE = 0x8000000000000001UL;

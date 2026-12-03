@@ -31,8 +31,8 @@ void __kentry(void) {
     yield();
 #else
     // the init process will have priority 64
-    // resume(create(init, true, 64, 1, 1, "init", 0));
-    // yield();
+    resume(create(init, true, 64, 1, 1, "init", 0));
+    yield();
 #endif
 
     // this basically also becomes the NULL process

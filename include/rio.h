@@ -29,6 +29,7 @@
 /* Other Prototypes */
 
 // the cswtch() wrapper used by create
-extern void first_run_wrapper(void);
+extern void first_run_wrapper();
+extern void first_user_run();
 
 #endif

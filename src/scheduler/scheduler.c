@@ -48,7 +48,8 @@ syscall yield() {
     pid old_pid = curr_pid;
     curr_pid = new_id;
 
-    cswtch(&g_process_table[old_pid].ctx, new_ctx);
+    cswtch(&g_process_table[old_pid].ctx, new_ctx,
+            INIT_SATP(g_process_table[new_id].page_table_root));
 
     interrupt_restore(mask);
     return OK;

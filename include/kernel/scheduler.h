@@ -9,7 +9,7 @@ extern pid curr_pid;
 extern bool defer_yield;
 
 // implemented in cswtch.s
-extern void cswtch(struct Context *prev, struct Context *next);
+extern void cswtch(struct Context *prev, struct Context *next, uint64 satp);
 
 syscall yield();
 

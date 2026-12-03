@@ -125,9 +125,21 @@ syscall create(void *fn, bool user_space, int32 priority,
     }
 
     struct Context *ctx = &g_process_table[id].ctx;
-    ctx->ra = (uint64) first_run_wrapper;
-    ctx->sp = sp;
-    ctx->sstatus = INITIAL_PROCESS_SSTATUS;
+    if (user_space) {
+        // populate with fake trap frame for the first run
+        struct TrapFrame *frame = (struct TrapFrame *) data.trap_frame_page;
+        kmemset((byte *) frame, 0, sizeof(struct TrapFrame));
+        frame->sepc = (uint64) &utext_start;
+        frame->sp = MAX_VIRT_ADDR;
+
+        ctx->sstatus = 0;
+        ctx->sp = (uint64) kernel_stack + PAGE_SIZE;
+        ctx->ra = (uint64) first_user_run;
+    } else {
+        ctx->sstatus =  SSTATUS_SIE | SSTATUS_SPP;
+        ctx->sp = sp;
+        ctx->ra = (uint64) first_run_wrapper;
+    }
     ctx->s0 = (uint64) fn;
     // sets the remainder to 0
     kmemset((byte *) &ctx->s1, 0, sizeof(uint64) * 11);

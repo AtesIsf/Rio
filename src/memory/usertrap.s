@@ -64,10 +64,9 @@ usertrap:
     ld t0, 264(a0)
     jalr t0
     
+# returns from the user interrupt handler back to user space
 .globl userret
 userret:
-    # returns from the user interrupt handler back to user space
-
 # "RISC-V does not guarantee that stores to instruction memory will be made
 # visible to instruction fetches on a RISC-V hart until that hart executes a
 # FENCE.I instruction. A FENCE.I instruction ensures that a subsequent
@@ -75,6 +74,7 @@ userret:
 # visible to the same RISC-V hart."
 # (riscv-unprivileged.pdf, Ch. 5 "Zifencei" Extension, PDF p.65)
     fence.i
+    li a0, TRAP_FRAME_ADDR
 
     ld ra, 16(a0)
     ld sp, 24(a0)

@@ -81,9 +81,13 @@ void handler_user_trap() {
     write_stvec((uint64) dispatch_interrupt);
 
     handle_interrupt();
+    prepare_return();
+}
 
-    /* Basically xv6's prepare_return from here */
-    clear_sstatus(SSTATUS_SPIE);
+/* basically xv6's prepare_return(), but modified for xinu */
+
+void prepare_return() {
+    clear_sstatus(SSTATUS_SIE);
 
     struct ProcessTableEntry *proc = &g_process_table[curr_pid];
 
@@ -94,7 +98,6 @@ void handler_user_trap() {
     frame->kernel_sp = ((uint64) proc->kernel_stack) + PAGE_SIZE;
     frame->kernel_trap = (uint64) handler_user_trap; 
 
-    frame->sepc += 4; // prevents forever loop by advancing user pc
     write_sepc(frame->sepc);
 
     uint64 mode = read_sstatus();
@@ -135,6 +138,9 @@ status_code handler_page_fault() {
 }
 
 status_code handler_syscall() {
+    struct TrapFrame *frame = (struct TrapFrame *) TRAP_FRAME_ADDR;
+    frame->sepc += 4; // prevents forever loop by advancing user pc
+
     kputs("syscall");
     return OK;
 }

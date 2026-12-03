@@ -2,7 +2,7 @@
 # Context switch code based off of xv6-riscv, with interrupt flag
 # saving like Xinu, since I use the Xinu process model
 #
-# void cswtch(struct Context *prev, struct Context *next)
+# void cswtch(struct Context *prev, struct Context *next, uint64 satp)
 # save into prev, load from next
 
 # Only callee-saved registers are saved here because the RISC-V
@@ -46,6 +46,9 @@ cswtch:
     ld s9, 96(a1) 
     ld s10, 104(a1) 
     ld s11, 112(a1) 
+
+    csrw satp, a2
+    sfence.vma
 
     # the new return address is the ra that comes from the next
     # Context. thus, this function simply returns to the next proc

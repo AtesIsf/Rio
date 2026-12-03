@@ -40,6 +40,8 @@ irq get_irq();
 
 void handler_user_trap();
 
+void prepare_return();
+
 status_code handler_clock();
 
 status_code handler_page_fault();
