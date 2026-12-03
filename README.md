@@ -59,33 +59,49 @@ Every target runs inside the container:
 
 ## System Architecture
 
-The following flowchart illustrates how RIO's core OS abstractions interact with each other (see [Subsystems.md](Subsystems.md) for detailed public API endpoints and subsystem documentation):
+The following flowchart illustrates how RIO's core OS abstractions
+interact with each other (see [Subsystems.md](Subsystems.md) for detailed
+public API endpoints and subsystem documentation):
 
 ```mermaid
 flowchart TD
     subgraph Hardware ["Hardware Layer"]
         HW_TIMER["RISC-V Timer (stimecmp)"]
         HW_UART["16550 UART Serial"]
+        HW_MMU["Sv39 MMU (satp)"]
     end
 
     subgraph Core ["Kernel Abstractions"]
         direction TB
         MEM["Memory Manager"]
+        VM["Virtual Memory Manager"]
         PROC["Process Manager"]
         INT["Interrupt Manager"]
         SCHED["CPU Scheduler"]
         SEM["Semaphore Manager"]
         TIMED["Timed Event Manager"]
+        LOBBY["Lobby Queues"]
+        KLIB["Kernel Library"]
         CONSOLE["Console Driver"]
     end
 
-    subgraph Exec ["Execution"]
-        TASKS["Active Processes (init, Tasks)"]
+    subgraph KProcs ["Kernel Processes (S-mode)"]
+        KMAIN["kmain"]
+        HUNTER["hunter (zombie reaper)"]
     end
+
+    subgraph User ["User Space (U-mode)"]
+        TRAP["Trap path (usertrap, userret)"]
+        TASKS["User Processes (init, ...)"]
+    end
+
+    %% Boot
+    KMAIN -->|"create, resume (hunter, init)"| PROC
 
     %% Preemption & Scheduling
     HW_TIMER -.->|"Timer interrupt"| INT
     INT -->|"yield"| SCHED
+    SCHED -->|"cswtch (satp)"| HW_MMU
     SCHED -.->|"Context switch"| TASKS
 
     %% Concurrency & Critical Sections
@@ -95,24 +111,39 @@ flowchart TD
     TIMED -->|"interrupt_save, interrupt_restore"| INT
 
     %% Process & Memory Interactions
-    PROC -->|"kalloc, kfree"| MEM
+    PROC -->|"kalloc"| MEM
+    PROC -->|"user_vm_init"| VM
     PROC -->|"scheduler_add, yield"| SCHED
+    VM -->|"kalloc, kfree"| MEM
+    VM -->|"kmemcpy, kmemset"| KLIB
+    VM -.->|"page tables"| HW_MMU
+
+    %% Process teardown
+    PROC -->|"kill: sem_release(hunter_sem)"| SEM
+    SEM -->|"wakes"| HUNTER
+    HUNTER -->|"kfree"| MEM
+    HUNTER -->|"unmap_pages, free_page_table"| VM
 
     %% Synchronization (Semaphores)
-    TASKS -->|"sem_wait, sem_release"| SEM
+    SEM -->|"lobby_*"| LOBBY
     SEM -->|"resume"| PROC
     SEM -->|"yield"| SCHED
     PROC -->|"sem_abort"| SEM
 
     %% Timed Events & Sleep
-    TASKS -->|"sleep, unsleep"| TIMED
     INT -->|"Clock interrupt (delta_tick)"| TIMED
+    TIMED -->|"lobby_*"| LOBBY
     TIMED -->|"resume"| PROC
     TIMED -->|"yield"| SCHED
     PROC -->|"sleep_abort"| TIMED
 
-    %% Task Execution & I/O
-    TASKS -->|"create, resume, kill"| PROC
-    TASKS -->|"kprintf, kputs, kprint"| CONSOLE
+    %% User traps & syscalls
+    TASKS -.->|"ecall, page fault, timer"| TRAP
+    TRAP -->|"handler_user_trap"| INT
+    INT -->|"sys_exit: kill"| PROC
+    INT -->|"prepare_return"| TRAP
+
+    %% Kernel I/O
+    INT -->|"kprintf, kputs"| CONSOLE
     CONSOLE -->|"kputc"| HW_UART
 ```
