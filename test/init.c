@@ -20,7 +20,8 @@ process init(void) {
     test_memory();
     test_vm();
     test_kprint(); // may crash the kernel
-    test_uvm(); // last: user_vm_init panics until Phase 0.2
+    test_uvm();
+    test_uproc(); // runs U-mode code: a defect here may panic
 
     kputs("\n============================");
     kputs("    TEST RESULT SUMMARY    ");
@@ -28,6 +29,9 @@ process init(void) {
     kprintf("  Verified Invariants:\t%d\n", g_pass);
     kprintf("  Defects Exposed:\t%d\n", g_fail);
     kputs("============================");
+
+    kputs("  [RUN] null process dispatch (a hang here is a defect)");
+    test_null_proc(); // last: may hang
 
     *FINISHER = g_fail ? FINISH_FAIL : FINISH_PASS;
     return OK;

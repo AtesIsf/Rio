@@ -255,11 +255,16 @@ void test_uvm(void) {
 
     bool slots = r != kernel_page_table && r[0] == kernel_page_table[0]
               && r[2] == kernel_page_table[2];
+    // slot 1: trap frame at TRAP_FRAME_ADDR (vm.c:156-163)
     for (uint64 i = 0; i < PAGE_SIZE / sizeof(pte_t); i++) {
-        slots &= ((r[i] & PTE_V) != 0) == (i == 0 || i == 2 || i == 3
-                                           || i == 255);
+        slots &= ((r[i] & PTE_V) != 0) == (i <= 3 || i == 255);
     }
     CHECK("uvm_root_layout_shares_kernel_slots", slots);
+
+    // S-only (no U): a user-writable frame could forge kernel_trap
+    CHECK("uvm_trap_frame_kernel_only",
+          maps_to(r, (byte *) TRAP_FRAME_ADDR, ea->data.trap_frame_page,
+                  PTE_R | PTE_W));
 
     bool image = ea->data.n_pages == n
               && maps_to(r, &utext_start, img, PTE_U | PTE_R | PTE_X)
@@ -280,11 +285,21 @@ void test_uvm(void) {
           && (guard == nullptr || (*guard & PTE_V) == 0)
           && maps_to(r, &udata_end, hp, rw));
 
-    byte *lo[2], *hi[2];
+    byte *lo[2], *hi[2], *tf[2];
+    byte *ks = ea->kernel_stack, *fp = ea->data.trap_frame_page;
     bool walked = walk_tables(r, &utext_start, lo) & walk_tables(r, top, hi);
+    bool tf_walked = walk_tables(r, (byte *) TRAP_FRAME_ADDR, tf);
     bool k = kill(a) == OK;
     bool freed = kfree((byte *) r, 1) == ERR && kfree(img, n) == ERR;
+    bool lo_freed = tables_freed(lo);
+    bool hi_freed = tables_freed(hi);
     CHECK("kill_user_proc_frees_tables_and_image",
-          walked && k && freed && tables_freed(lo) && tables_freed(hi));
+          walked && k && freed && lo_freed && hi_freed);
+    // roadmap 1.5 "teardown frees everything", incl. Phase 2 allocations
+    bool tf_freed = tables_freed(tf);
+    bool ks_freed = kfree(ks, 1) == ERR;
+    bool fp_freed = kfree(fp, 1) == ERR;
+    CHECK("kill_user_proc_frees_kstack_and_frame",
+          tf_walked && tf_freed && ks_freed && fp_freed);
     kill(b);
 }

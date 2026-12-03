@@ -25,6 +25,7 @@ void process_table_init() {
         g_process_table[i].sem_id = PROC_NOSEM;
         g_process_table[i].state = PROC_EMPTY;
     }
+    g_process_table[0].page_table_root = kernel_page_table;
 }
 
 /**
@@ -128,9 +129,10 @@ syscall create(void *fn, bool user_space, int32 priority,
     if (user_space) {
         // populate with fake trap frame for the first run
         struct TrapFrame *frame = (struct TrapFrame *) data.trap_frame_page;
-        kmemset((byte *) frame, 0, sizeof(struct TrapFrame));
         frame->sepc = (uint64) fn;
-        frame->sp = MAX_VIRT_ADDR;
+        // - sp in case there are args in the stack
+        frame->sp = MAX_VIRT_ADDR
+                    - ((uint64) stk + n_stack_pages * PAGE_SIZE - sp);
         frame->ra = (uint64) user_proc_exit;
 
         ctx->sstatus = 0;
@@ -149,17 +151,18 @@ syscall create(void *fn, bool user_space, int32 priority,
     va_start(ap, n_args);
 
     uint64 *stack_args = (uint64 *) sp;
+    struct TrapFrame *frame = (struct TrapFrame *) data.trap_frame_page;
     for (int32 i = 0; i < n_args; i++) {
         uint64 arg = va_arg(ap, uint64);
         switch (i) {
-            case 0: ctx->s1 = arg; break;
-            case 1: ctx->s2 = arg; break;
-            case 2: ctx->s3 = arg; break;
-            case 3: ctx->s4 = arg; break;
-            case 4: ctx->s5 = arg; break;
-            case 5: ctx->s6 = arg; break;
-            case 6: ctx->s7 = arg; break;
-            case 7: ctx->s8 = arg; break;
+            case 0: ctx->s1 = arg; if (user_space) frame->a0 = arg; break;
+            case 1: ctx->s2 = arg; if (user_space) frame->a1 = arg; break;
+            case 2: ctx->s3 = arg; if (user_space) frame->a2 = arg; break;
+            case 3: ctx->s4 = arg; if (user_space) frame->a3 = arg; break;
+            case 4: ctx->s5 = arg; if (user_space) frame->a4 = arg; break;
+            case 5: ctx->s6 = arg; if (user_space) frame->a5 = arg; break;
+            case 6: ctx->s7 = arg; if (user_space) frame->a6 = arg; break;
+            case 7: ctx->s8 = arg; if (user_space) frame->a7 = arg; break;
             default:
                 stack_args[i - 8] = arg;
                 break;
