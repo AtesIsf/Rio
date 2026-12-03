@@ -1,9 +1,10 @@
-/**
- * init is the first process (like UNIX PID 1) created by the entry point.
- * Every other process descends from it.
- */
-
 #include <user/riostd.h>
+
+/**
+ * init is the first user space process created by the kernel. Conceptually,
+ * this means to replicate UNIX pid 1. Every other user process should 
+ * ideally descend from this.
+ */
 
 process init(void) {
     return OK;

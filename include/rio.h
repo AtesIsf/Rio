@@ -11,6 +11,7 @@
 #include <kernel/interrupt.h>
 #include <kernel/klib.h>
 #include <kernel/kprint.h>
+#include <kernel/kprocs.h>
 #include <kernel/ktypes.h>
 #include <kernel/lobby.h>
 #include <kernel/memory.h>

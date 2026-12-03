@@ -2,10 +2,6 @@
 
 #include <stdckdint.h>
 
-/* exported by the linker, needed by kill */
-extern byte utext_start;
-extern byte udata_end;
-
 /**
  * process_table_init() must be called on startup!
  */
@@ -194,8 +190,9 @@ syscall resume(pid id) {
     intmask mask = interrupt_save();
 
     if (!validpid(id) || g_process_table[id].state == PROC_CURR
-        || g_process_table[id].state == PROC_EMPTY
-        || g_process_table[id].state == PROC_READY) {
+            || g_process_table[id].state == PROC_EMPTY
+            || g_process_table[id].state == PROC_ZOMBIE
+            || g_process_table[id].state == PROC_READY) {
         interrupt_restore(mask);
         return ERR;
     }
@@ -223,7 +220,8 @@ syscall kill(pid id) {
     intmask mask = interrupt_save();
 
     // can't be the NULL proc, so id != 0
-    if (!validpid(id) || id == 0 || g_process_table[id].state == PROC_EMPTY) {
+    if (!validpid(id) || id == 0 || g_process_table[id].state == PROC_EMPTY
+            || g_process_table[id].state == PROC_ZOMBIE) {
         interrupt_restore(mask);
         return ERR;
     }
@@ -233,66 +231,37 @@ syscall kill(pid id) {
     // until a switch occurs
     struct ProcessTableEntry *proc = &g_process_table[id];
 
-    kfree(proc->stack_base, proc->n_stack_pages);
-    kfree(proc->heap_start, proc->n_heap_pages);
-    kfree(proc->kernel_stack, 1);
-
-    if (proc->data.image_start != nullptr) {
-        kfree(proc->data.image_start, proc->data.n_pages);
-    }
-    if (proc->data.trap_frame_page != nullptr) {
-        kfree(proc->data.trap_frame_page, 1);
-    }
-    if (proc->page_table_root != nullptr && id != 0
-            && proc->page_table_root != kernel_page_table) {
-
-        pte_t *root = proc->page_table_root;
-        uint64 n_image_pages = proc->data.n_pages;
-        uint64 n_stack_pages = proc->n_stack_pages;
-        uint64 n_heap_pages = proc->n_heap_pages;
-
-        status_code val = unmap_pages(root, &utext_start, n_image_pages, false);
-        if (val == ERR) panic("kill: can't unmap user proc image");
-
-        val = unmap_pages(root, &udata_end, n_heap_pages, false);
-        if (val == ERR) panic("kill: can't unmap user proc heap");
-
-        val = unmap_pages(root, (byte *) MAX_VIRT_ADDR, n_stack_pages, false);
-        if (val == ERR) panic("kill: can't unmap user proc stack");
-
-        val = free_page_table(root);
-        if (val == ERR) panic("kill: couldn't free page table entries");
-    }
-
     // TODO: update as more process states are defined
     switch (proc->state) {
         case PROC_CURR:
-            proc->state = PROC_EMPTY;
+            proc->state = PROC_ZOMBIE;
+            sem_release(hunter_sem);
             yield();
             break;
 
         case PROC_READY:
             scheduler_remove(id);
-            proc->state = PROC_EMPTY;
+            proc->state = PROC_ZOMBIE;
             break;
 
         case PROC_WAIT:
             sem_abort(g_process_table[id].sem_id, id);
             proc->sem_id = PROC_NOSEM;
-            proc->state = PROC_EMPTY;
+            proc->state = PROC_ZOMBIE;
             break;
 
         case PROC_SLEEP:
             sleep_abort(id);
-            proc->state = PROC_EMPTY;
+            proc->state = PROC_ZOMBIE;
             break;
 
         case PROC_EMPTY:
         case PROC_SUSP:
         default:
-            proc->state = PROC_EMPTY;
+            proc->state = PROC_ZOMBIE;
     }
 
+    sem_release(hunter_sem);
     interrupt_restore(mask);
     return OK;
 }
