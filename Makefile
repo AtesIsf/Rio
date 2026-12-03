@@ -49,11 +49,9 @@ ASM_OBJS      := $(patsubst src/%.s,$(BIN_DIR)/%.o,$(ASM_SRCS))
 OBJS          := $(ASM_OBJS) $(C_OBJS)
 
 TEST_SRCS     := $(shell find test -name '*.c' 2>/dev/null)
-# the test image rebuilds src with -DTESTING into its own object tree
-TEST_C_OBJS   := $(patsubst src/%.c,$(BIN_DIR)/testing/%.o,$(C_SRCS))
-# test/init.c replaces the real init process in the test build
-TEST_OBJS     := $(ASM_OBJS) \
-                 $(filter-out $(BIN_DIR)/testing/user/init.o,$(TEST_C_OBJS)) \
+# test/kmain.c and test/init.c replace the real kmain and init
+TEST_C_OBJS   := $(filter-out %/core/kmain.o %/user/init.o,$(C_OBJS))
+TEST_OBJS     := $(ASM_OBJS) $(TEST_C_OBJS) \
                  $(patsubst test/%.c,$(BIN_DIR)/test/%.o,$(TEST_SRCS))
 
 .PHONY: all build run test test-build clean
@@ -75,10 +73,6 @@ $(BIN_DIR)/%.o: src/%.c
 $(BIN_DIR)/%.o: src/%.s
 	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -c $< -o $@
-
-$(BIN_DIR)/testing/%.o: src/%.c
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -DTESTING -MMD -MP -c $< -o $@
 
 $(BIN_DIR)/test/%.o: test/%.c
 	@mkdir -p $(dir $@)

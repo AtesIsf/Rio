@@ -15,20 +15,10 @@ static struct TrapFrame *frame(pid p) {
 }
 
 // at the runner's priority, a stuck proc is round-robined out instead of
-// hanging the suite; true once p has exited
+// hanging the suite; true once p has exited and the hunter reaped it
 static bool exited(pid p) {
     resume(p);
-    for (int32 i = 0; i < 4; i++) {
-        if (g_process_table[p].state == PROC_EMPTY) {
-            break;
-        }
-        yield();
-    }
-    bool done = g_process_table[p].state == PROC_EMPTY;
-    if (!done) {
-        kill(p);
-    }
-    return done;
+    return reaped(p);
 }
 
 static pid new_uproc(void *fn) {
@@ -80,6 +70,10 @@ static void runs_and_exits(void) {
     }
     struct TrapFrame *f = frame(p);
     uint64 *mine = (uint64 *) (g_process_table[p].data.image_start + off);
+    struct ProcessTableEntry *e = &g_process_table[p];
+    byte *root = (byte *) e->page_table_root, *img = e->data.image_start;
+    byte *ks = e->kernel_stack, *stk = e->stack_base, *hp = e->heap_start;
+    int32 n = (int32) e->data.n_pages;
 
     bool done = exited(p);
     // shortcut: reads p's freed pages; kfree does not scrub and nothing
@@ -88,6 +82,14 @@ static void runs_and_exits(void) {
     bool priv = done && *mine == 0xC0DF
              && *(uint64 *) (&utext_lma + off) == 0xC0DE;
     uint64 st = g_process_table[p].ctx.sstatus;
+    // roadmap Phase 4.1: exit frees the user pages, tables, image, kernel
+    // stack and trap frame; a second kfree of a freed page is ERR
+    bool freed = kfree(root, 1) == ERR;
+    freed &= kfree(img, n) == ERR;
+    freed &= kfree((byte *) f, 1) == ERR;
+    freed &= kfree(ks, 1) == ERR;
+    freed &= kfree(stk, 1) == ERR;
+    freed &= kfree(hp, 1) == ERR;
 
     CHECK("uproc_return_exits_via_stub", stub);
     CHECK("uproc_sret_to_umode_spie",
@@ -95,6 +97,7 @@ static void runs_and_exits(void) {
     CHECK("uproc_udata_write_private", priv);
     CHECK("uproc_runner_back_on_kernel_table",
           read_satp() == INIT_SATP(kernel_page_table));
+    CHECK("uproc_sys_exit_frees_everything", done && freed);
 }
 
 // a U-mode store to kernel memory (U=0) page faults and kills only that

@@ -3,6 +3,27 @@
 int32 g_pass = 0;
 int32 g_fail = 0;
 
+bool reaped(pid p) {
+    if (!validpid(p)) {
+        return false;
+    }
+    enum proc_state *st = &g_process_table[p].state;
+    // yields let a signaled hunter (or a stuck p) run; bounded so a
+    // reaping bug fails a CHECK instead of hanging the suite
+    for (int32 i = 0; i < 4 && *st != PROC_EMPTY; i++) {
+        yield();
+    }
+    bool ok = *st == PROC_EMPTY;
+    // cleanup: a live p is killed (kill reaps it); a zombie gets the
+    // hunter re-signaled with the release kill() sends
+    if (!ok && kill(p) == ERR) {
+        sem_release(hunter_sem);
+    }
+    return ok;
+}
+
+// test/kmain.c starts this as a kernel thread in place of the user init
+
 process init(void) {
     kputs("============================");
     kputs("    RIO KERNEL TEST SUITE   ");
@@ -17,6 +38,7 @@ process init(void) {
     test_scheduler();
     test_semaphore();
     test_timed();
+    test_hunter(); // after the kernel-thread exits above
     test_memory();
     test_vm();
     test_kprint(); // may crash the kernel

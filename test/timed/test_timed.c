@@ -71,11 +71,9 @@ static void unsleep_wakes(void) {
 
     status_code u = unsleep(p);
     yield();
-    bool woke = g_step == 2 && is_empty(p);
-    if (!is_empty(p)) {
-        kill(p);
-    }
-    CHECK("unsleep_wakes_sleeper", u == OK && woke);
+    bool woke = g_step == 2;
+    bool gone = reaped(p); // kills p if it still sleeps
+    CHECK("unsleep_wakes_sleeper", u == OK && woke && gone);
 }
 
 static void wakes_after_ms(void) {
@@ -84,11 +82,9 @@ static void wakes_after_ms(void) {
     uint64 t0 = read_time();
     while (read_time() - t0 < 50 * TICK_MS);
     yield();
-    bool woke = g_step == 2 && is_empty(p);
-    if (!is_empty(p)) {
-        kill(p);
-    }
-    CHECK("sleep_wakes_after_ms", woke);
+    bool woke = g_step == 2;
+    bool gone = reaped(p);
+    CHECK("sleep_wakes_after_ms", woke && gone);
 }
 
 void test_timed(void) {

@@ -78,16 +78,19 @@ static void args_and_exit(void) {
                    (uint64) 7, (uint64) 8, (uint64) 9, (uint64) 10);
     byte *stk = g_process_table[p].stack_base;
     byte *hp = g_process_table[p].heap_start;
+    byte *ks = g_process_table[p].kernel_stack;
 
     resume(p); // priority 100 preempts init and runs to completion
     bool args = g_args_ok;
-    bool empty = g_process_table[p].state == PROC_EMPTY;
+    bool empty = reaped(p); // procend's self-kill signals the hunter
     status_code f1 = kfree(stk, 1);
     status_code f2 = kfree(hp, 1);
+    status_code f3 = kfree(ks, 1);
 
     CHECK("resume_preempts_passes_10_args", args);
+    // roadmap Phase 4.1: exit also frees the kernel stack
     CHECK("exit_frees_slot_and_pages",
-          empty && f1 == ERR && f2 == ERR);
+          empty && f1 == ERR && f2 == ERR && f3 == ERR);
 }
 
 static void kill_ready_dequeues(void) {
@@ -142,9 +145,12 @@ static void table_exhaustion(void) {
     for (int32 i = 0; i < made; i++) {
         kill(ids[i]);
     }
+    // the hunter's scan wraps at N_PROCS: the last slot is reaped too
+    bool last = g_process_table[N_PROCS - 1].state == PROC_EMPTY;
 
     CHECK("proc_table_exhaustion",
           free_slots > 0 && made == free_slots && extra == ERR);
+    CHECK("hunter_reaps_last_slot", made == free_slots && last);
 }
 
 // shortcut: assumes first-fit puts the heap on the lowest free page

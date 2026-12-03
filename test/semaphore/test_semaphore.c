@@ -100,13 +100,11 @@ static void release_wakes_waiter(void) {
 
     sem_release(s);
     yield();
-    bool woke = g_step == 2 && is_empty(w);
-    if (!is_empty(w)) {
-        kill(w);
-    }
+    bool woke = g_step == 2;
+    bool gone = reaped(w); // kills w if it still waits
     sem_free(s);
 
-    CHECK("sem_release_wakes_waiter", woke);
+    CHECK("sem_release_wakes_waiter", woke && gone);
 }
 
 static void abort_removes_without_grant(void) {
@@ -146,13 +144,11 @@ static void free_wakes_waiters(void) {
 
     status_code f = sem_free(s);
     yield();
-    bool woke = g_step == 2 && is_empty(w);
+    bool woke = g_step == 2;
+    bool gone = reaped(w);
     bool rejected = sem_wait(s) == ERR;
-    if (!is_empty(w)) {
-        kill(w);
-    }
 
-    CHECK("sem_free_wakes_waiters", f == OK && woke && rejected);
+    CHECK("sem_free_wakes_waiters", f == OK && woke && gone && rejected);
 }
 
 void test_semaphore(void) {

@@ -19,6 +19,13 @@ void test_uvm(void);
 void test_uproc(void);
 void test_null_proc(void);
 void test_kprint(void);
+void test_hunter(void);
+
+extern pid g_hunter; // test/kmain.c
+
+// test/init.c: true once the hunter reaped p (bounded wait). On timeout
+// a live p is killed and a zombie re-signals the hunter.
+bool reaped(pid p);
 
 // cond is evaluated once; keep cleanup out of cond so && cannot skip it.
 // Passes are silent; only defects are printed.
