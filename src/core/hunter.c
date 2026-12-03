@@ -65,7 +65,8 @@ process hunter() {
     }
 
     while (true) {
-        if (g_process_table[id].state == PROC_ZOMBIE) {
+        if (id != 0 && id != curr_pid
+                && g_process_table[id].state == PROC_ZOMBIE) {
             free_entry(id);
         }
         id = (id + 1) % N_PROCS;
