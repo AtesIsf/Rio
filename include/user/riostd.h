@@ -32,7 +32,7 @@ typedef __UINT64_TYPE__ uint64;
 #define UINT64_MAX (__UINT64_MAX__)
 #endif
 
-/* derivative types */
+/* shared types */
 
 #ifndef COMMON_TYPES
 #define COMMON_TYPES
@@ -41,8 +41,19 @@ typedef int8 status_code;
 typedef status_code process;
 static constexpr status_code OK = 0;
 static constexpr status_code ERR = -1;
+
+// don't forget to update ktypes to match!
+enum SyscallCode : uint64 {
+    SYS_CREATE  = 0,
+    SYS_EXIT    = 1,
+    SYS_WRITE   = 2,
+    SYS_NCODES,
+};
+
 #endif
 
 /* prototypes */
+
+status_code syscall(enum SyscallCode code);
 
 #endif

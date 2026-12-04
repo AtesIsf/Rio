@@ -7,6 +7,8 @@
  */
 
 process init(void) {
+    syscall(SYS_CREATE);
+    syscall(SYS_WRITE);
     return OK;
 }
 

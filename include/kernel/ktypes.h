@@ -25,6 +25,14 @@ typedef int8 status_code;
 static constexpr status_code OK = 0;
 static constexpr status_code ERR = -1;
 typedef status_code process;
+
+// don't forget to update riostd to match!
+enum SyscallCode : uint64 {
+    SYS_CREATE  = 0,
+    SYS_EXIT    = 1,
+    SYS_WRITE   = 2,
+    SYS_NCODES,
+};
 #endif
 
 typedef int32 pid;

@@ -142,13 +142,19 @@ status_code handler_syscall() {
     frame->sepc += 4; // prevents forever loop by advancing user pc
 
     switch (frame->a7) {
-        case 1: // sys_exit, will be defined later
+        case SYS_CREATE:
+            kputs("create syscall");
+            break;
+        case SYS_EXIT: // sys_exit, will be defined later
             kill(curr_pid);
             break;
+        case SYS_WRITE:
+            kputs("write syscall");
+            break;
+
         default:
     }
 
-    kputs("syscall");
     return OK;
 }
 
