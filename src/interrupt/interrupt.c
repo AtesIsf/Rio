@@ -149,7 +149,7 @@ status_code handler_syscall() {
             result = kill(curr_pid);
             break;
         case SYS_CREATE:
-            result = handle_create(frame);
+            result = handle_syscreate(frame);
             break;
         case SYS_RESUME:
             result = resume(frame->a1);
