@@ -18,7 +18,7 @@ extern pid curr_pid;
 static constexpr sid PROC_NOSEM = -1;
 
 // process states
-enum proc_state : uint8 {
+enum ProcState : uint8 {
     PROC_CURR,      // current running proc
     PROC_READY,     // in ready list
     PROC_SLEEP,     // sleeping
@@ -43,7 +43,7 @@ struct ProcessTableEntry {
     int32 n_stack_pages;
     int32 n_heap_pages;
     sid sem_id;
-    enum proc_state state;
+    enum ProcState state;
 };
 
 extern struct ProcessTableEntry g_process_table[N_PROCS];

@@ -7,7 +7,7 @@ bool reaped(pid p) {
     if (!validpid(p)) {
         return false;
     }
-    enum proc_state *st = &g_process_table[p].state;
+    enum ProcState *st = &g_process_table[p].state;
     // yields let a signaled hunter (or a stuck p) run; bounded so a
     // reaping bug fails a CHECK instead of hanging the suite
     for (int32 i = 0; i < 4 && *st != PROC_EMPTY; i++) {
