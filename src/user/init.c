@@ -1,4 +1,5 @@
 #include <user/riostd.h>
+#include <user/shell.h>
 
 /**
  * init is the first user space process created by the kernel. Conceptually,
@@ -7,9 +8,10 @@
  */
 
 process init(void) {
-    write("----------------\n");
-    write(" Welcome to RIO \n");
-    write("----------------\n");
-    return OK;
+    status_code result = OK;
+
+    result = resume(create(rio_shell, 64, 1, 1, "rio_shell", 0));
+
+    return result;
 }
 
