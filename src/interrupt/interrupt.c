@@ -209,7 +209,17 @@ status_code handler_syscall() {
             }
             break;
         case SYS_READ:
-            result = ERR;
+            pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                                    (byte *) frame->a1, false);
+            if (pte == nullptr
+                    || ((*pte & (PTE_V | PTE_R | PTE_U))
+                            != (PTE_V | PTE_R | PTE_U))) {
+                result = ERR;
+            } else {
+                byte *str = (byte *) PTE2PA((uint64) *pte);
+                str = (byte *) (((uint64) str) + (frame->a1 % PAGE_SIZE));
+                result = kread(str, frame->a1);
+            }
             break;
 
         case SYS_GETPAGES:
