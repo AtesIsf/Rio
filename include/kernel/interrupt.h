@@ -49,7 +49,7 @@ status_code handler_page_fault();
 
 status_code handler_syscall();
 
-pid handle_create(struct TrapFrame *frame);
+pid handle_syscreate(struct TrapFrame *frame);
 
 /* inline functions from here */
 

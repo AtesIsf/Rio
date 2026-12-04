@@ -152,7 +152,7 @@ status_code handler_syscall() {
             result = handle_create(frame);
             break;
         case SYS_RESUME:
-            result = resume(curr_pid);
+            result = resume(frame->a1);
             break;
         case SYS_KILL:
             result = kill(frame->a1);
@@ -180,7 +180,15 @@ status_code handler_syscall() {
             break;
 
         case SYS_WRITE:
-            result = kprint((const char *) frame->a1);
+            pte_t *pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                                    (byte *) frame->a1, false);
+            if (pte == nullptr
+                    || ((*pte & (PTE_V | PTE_R)) != (PTE_V | PTE_R))) {
+                result = ERR;
+            } else {
+                const char *str = (const char *) PTE2PA((uint64) *pte);
+                result = kprint(str);
+            }
             break;
         case SYS_READ:
             result = ERR;
@@ -202,11 +210,37 @@ status_code handler_syscall() {
     return result;
 }
 
-pid handle_create(struct TrapFrame *frame) {
-    if (frame == nullptr) {
+pid handle_syscreate(struct TrapFrame *frame) {
+    if (frame == nullptr || frame->a6 > 16) {
         return ERR;
     }
 
-    return ERR;
+    pte_t *pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                            (byte *) frame->a1, false);
+    if (pte == nullptr || ((*pte & (PTE_V | PTE_R)) != (PTE_V | PTE_R))) {
+        return ERR;
+    }
+    void *fn = (void *) PTE2PA((uint64) *pte);
+
+    pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                            (byte *) frame->a5, false);
+    if (pte == nullptr || ((*pte & (PTE_V | PTE_R)) != (PTE_V | PTE_R))) {
+        return ERR;
+    }
+    const char *name = (const char *) PTE2PA((uint64) *pte);
+
+    // I'm lowkey cheating the system here
+
+    uint64 args[16];
+    for (uint64 i = 0; i < frame->a6; i++) {
+        args[i] = ((uint64 *)frame->a7)[i];
+    }
+
+    pid proc = create(fn, true, frame->a2, frame->a3, frame->a4,
+                    name, frame->a6, args[0], args[1], args[2], args[3],
+                    args[4], args[5], args[6], args[7], args[8], args[9],
+                    args[10], args[11], args[12], args[13], args[14], args[15]);
+
+    return proc;
 }
 
