@@ -28,7 +28,7 @@ pid create(void *fn, int32 priority, uint32 n_stack_pages,
 
     va_list ap;
     va_start(ap, n_args);
-    for (int32 i = 0; i < n_args; i++) {
+    for (uint64 i = 0; i < n_args; i++) {
         params[i] = va_arg(ap, uint64);
     }
     va_end(ap);
