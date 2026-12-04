@@ -141,46 +141,56 @@ status_code handler_syscall() {
     struct TrapFrame *frame = (struct TrapFrame *) TRAP_FRAME_ADDR;
     frame->sepc += 4; // prevents forever loop by advancing user pc
 
-    // better to make this int64 instead of status code due to SYS_GETPID
+    // better to make this uint64 instead of status code due to SYS_GETPID
     int64 result = OK;
 
-    switch (frame->a7) {
+    switch (frame->a0) {
         case SYS_EXIT:
             result = kill(curr_pid);
             break;
         case SYS_CREATE:
+            result = handle_create(frame);
             break;
         case SYS_RESUME:
             result = resume(curr_pid);
             break;
         case SYS_KILL:
-            // result = kill(??);
+            result = kill(frame->a1);
             break;
         case SYS_GETPID:
             result = curr_pid;
             break;
 
         case SYS_NEWSEM:
+            result = ERR;
+            (void) sem_create(frame->a1, (sid *) &result);
             break;
         case SYS_SEMWAIT:
+            result = sem_wait(frame->a1);
             break;
         case SYS_SEMRELEASE:
+            result = sem_release(frame->a1);
             break;
         case SYS_SEMFREE:
+            result = sem_free(frame->a1);
             break;
 
         case SYS_SLEEP:
-            // result = sleep(??);
+            result = sleep(frame->a1);
             break;
 
         case SYS_WRITE:
+            result = kprint((const char *) frame->a1);
             break;
         case SYS_READ:
+            result = ERR;
             break;
 
         case SYS_GETPAGES:
+            result = ERR;
             break;
         case SYS_FREEPAGES:
+            result = ERR;
             break;
 
         default:
@@ -190,5 +200,13 @@ status_code handler_syscall() {
     // a0 takes the return value
     frame->a0 = result;
     return result;
+}
+
+pid handle_create(struct TrapFrame *frame) {
+    if (frame == nullptr) {
+        return ERR;
+    }
+
+    return ERR;
 }
 

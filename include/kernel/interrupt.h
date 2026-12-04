@@ -3,6 +3,7 @@
 
 #include <kernel/hardwaredef.h>
 #include <kernel/ktypes.h>
+#include <kernel/vm.h>
 
 /**
  * In RISC-V, there are 3 types of interrupts (traps):
@@ -47,6 +48,8 @@ status_code handler_clock();
 status_code handler_page_fault();
 
 status_code handler_syscall();
+
+pid handle_create(struct TrapFrame *frame);
 
 /* inline functions from here */
 

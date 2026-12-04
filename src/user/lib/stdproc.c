@@ -1,5 +1,7 @@
 #include <user/riostd.h>
 
+#include <stdarg.h>
+
 status_code exit() {
     uint64 args[7];
     return syscall(SYS_EXIT, args);
@@ -23,6 +25,13 @@ pid create(void *fn, int32 priority, uint32 n_stack_pages,
     args[4] = (uint64) name;
     args[5] = n_args;
     args[6] = (uint64) params;
+
+    va_list ap;
+    va_start(ap, n_args);
+    for (int32 i = 0; i < n_args; i++) {
+        params[i] = va_arg(ap, uint64);
+    }
+    va_end(ap);
 
     return syscall(SYS_CREATE, args);
 }
