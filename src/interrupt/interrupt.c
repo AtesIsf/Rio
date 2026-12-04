@@ -141,9 +141,47 @@ status_code handler_syscall() {
     struct TrapFrame *frame = (struct TrapFrame *) TRAP_FRAME_ADDR;
     frame->sepc += 4; // prevents forever loop by advancing user pc
 
-    status_code result = OK;
+    // better to make this int64 instead of status code due to SYS_GETPID
+    int64 result = OK;
 
     switch (frame->a7) {
+        case SYS_EXIT:
+            result = kill(curr_pid);
+            break;
+        case SYS_CREATE:
+            break;
+        case SYS_RESUME:
+            result = resume(curr_pid);
+            break;
+        case SYS_KILL:
+            // result = kill(??);
+            break;
+        case SYS_GETPID:
+            result = curr_pid;
+            break;
+
+        case SYS_NEWSEM:
+            break;
+        case SYS_SEMWAIT:
+            break;
+        case SYS_SEMRELEASE:
+            break;
+        case SYS_SEMFREE:
+            break;
+
+        case SYS_SLEEP:
+            // result = sleep(??);
+            break;
+
+        case SYS_WRITE:
+            break;
+        case SYS_READ:
+            break;
+
+        case SYS_GETPAGES:
+            break;
+        case SYS_FREEPAGES:
+            break;
 
         default:
             result = ERR;
