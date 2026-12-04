@@ -44,6 +44,7 @@ process init(void) {
     test_kprint(); // may crash the kernel
     test_uvm();
     test_uproc(); // runs U-mode code: a defect here may panic
+    test_syscall(); // U-mode syscalls (no crash expected)
 
     kputs("\n============================");
     kputs("    TEST RESULT SUMMARY    ");
@@ -53,7 +54,9 @@ process init(void) {
     kputs("============================");
 
     kputs("  [RUN] null process dispatch (a hang here is a defect)");
-    test_null_proc(); // last: may hang
+    test_null_proc(); // may hang
+    kputs("  [RUN] U-mode create() with 1 arg (a panic here is a defect)");
+    test_syscall_tail(); // last: may panic
 
     *FINISHER = g_fail ? FINISH_FAIL : FINISH_PASS;
     return OK;

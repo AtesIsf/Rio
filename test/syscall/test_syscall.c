@@ -1,0 +1,236 @@
+#include "check.h"
+#include "user/ufix.h"
+
+// User VAs (g_ufix_data slots, ufix_text) are passed as values only: the
+// runner is on kernel_page_table, where 0xC000_xxxx is unmapped.
+extern byte utext_start, utext_lma;
+extern uint64 g_ufix_data[UFIX_N];
+uint64 ufix_text(void);
+
+static const uint64 none[7];
+static const uint64 kword = 0x5EC2E7; // kernel memory, U=0
+// page-aligned: a leak prints exactly this line
+alignas(4096) static const char leak[] = "  [LEAK] kernel page via write\n";
+
+#define NAME ((uint64) &g_ufix_data[UFIX_NAME])
+#define STATE(p) (g_process_table[p].state)
+
+static struct TrapFrame *frame(pid p) {
+    return (struct TrapFrame *) g_process_table[p].data.trap_frame_page;
+}
+
+static uint64 *udata(pid p) { // p's private copy of g_ufix_data
+    return (uint64 *) (g_process_table[p].data.image_start
+                       + ((byte *) g_ufix_data - &utext_start));
+}
+
+// suspended U-mode proc that will run syscall(code, a)
+static pid uproc(uint64 code, const uint64 a[7]) {
+    uint64 off = (byte *) &g_ufix_data[UFIX_FN_SYS] - &utext_start;
+    void *fn = (void *) *(uint64 *) (&utext_lma + off); // &ufix_sys
+    int32 prio = g_process_table[curr_pid].priority;
+    pid p = create(fn, true, prio, 1, 1, "usys", 0);
+    if (validpid(p)) {
+        uint64 *d = udata(p);
+        d[UFIX_CODE] = code;
+        kmemcpy((byte *) &d[UFIX_A1], (byte *) a, 7 * sizeof(uint64));
+        kmemcpy((byte *) &d[UFIX_NAME], (byte *) "kid", 4);
+    }
+    return p;
+}
+
+// syscall(code, a) from U-mode: p once it exited (else ERR), a0 in *r
+static pid usys(uint64 code, const uint64 a[7], uint64 *r) {
+    pid p = uproc(code, a);
+    *r = (uint64) ERR;
+    if (!validpid(p)) {
+        return ERR;
+    }
+    uint64 *d = udata(p);
+    resume(p);
+    bool done = reaped(p);
+    // shortcut: reads p's freed image like test_uproc.c; kfree does not
+    // scrub and nothing kallocs before this read
+    *r = d[UFIX_RET];
+    return done ? p : ERR;
+}
+
+// kill p and make sure the hunter reaped it
+static void drop(pid p) {
+    if (validpid(p)) {
+        kill(p);
+        reaped(p);
+    }
+}
+
+static void getpid_returns_caller(void) {
+    uint64 r;
+    pid p = usys(SYS_GETPID, none, &r);
+
+    CHECK("sys_getpid_returns_caller", validpid(p) && r == (uint64) p);
+}
+
+static void bad_codes_return_err(void) {
+    uint64 r1, r2, r3, r4;
+    pid p1 = usys(SYS_NCODES, none, &r1);
+    pid p2 = usys(UINT64_MAX, none, &r2);
+    pid p3 = usys(SYS_GETPAGES, none, &r3);
+    pid p4 = usys(SYS_FREEPAGES, none, &r4);
+
+    CHECK("sys_bad_codes_return_err",
+          validpid(p1) && (int64) r1 == ERR
+          && validpid(p2) && (int64) r2 == ERR
+          && validpid(p3) && validpid(p4));
+}
+
+static void sem_ops_from_umode(void) {
+    sid s;
+    bool ok = sem_create(1, &s) == OK;
+    if (ok) {
+        uint64 a[7] = { (uint64) s }, r;
+        pid p = usys(SYS_SEMWAIT, a, &r);
+        ok = validpid(p) && r == OK && g_semaphores[s].count == 0;
+        p = usys(SYS_SEMRELEASE, a, &r);
+        ok = ok && validpid(p) && r == OK && g_semaphores[s].count == 1;
+        p = usys(SYS_SEMFREE, a, &r);
+        ok = ok && validpid(p) && r == OK
+          && g_semaphores[s].state == SEM_FREE;
+        if (g_semaphores[s].state != SEM_FREE) {
+            sem_free(s);
+        }
+    }
+
+    CHECK("sys_sem_ops_from_umode", ok);
+}
+
+// +15 ABI: a0 must be the sid, not a status_code-wide value
+static void newsem_a0_is_sid(void) {
+    uint64 r;
+    pid p = usys(SYS_NEWSEM, (uint64[7]){ 1 }, &r);
+    sem_free((sid) r);
+
+    CHECK("sys_newsem_a0_is_sid", validpid(p) && r < N_SEM);
+}
+
+// +25 truncation: a 64-bit arg whose low 32 bits name w is not w
+static void kill_rejects_wide_pid(void) {
+    pid w = uproc(SYS_GETPID, none);
+    uint64 r = 0;
+    pid p = ERR;
+    bool alive = false;
+    if (validpid(w)) {
+        uint64 a[7] = { (1UL << 32) | (uint32) w };
+        p = usys(SYS_KILL, a, &r);
+        alive = STATE(w) == PROC_SUSP;
+    }
+    drop(w);
+
+    CHECK("sys_kill_rejects_wide_pid",
+          validpid(p) && (int64) r == ERR && alive);
+}
+
+static pid g_sleeper; // shared by the two sleep tests
+
+static void sleep_blocks_caller(void) {
+    g_sleeper = uproc(SYS_SLEEP, (uint64[7]){ 100000 });
+    bool ok = validpid(g_sleeper);
+    if (ok) {
+        resume(g_sleeper);
+        ok = STATE(g_sleeper) == PROC_SLEEP;
+    }
+
+    CHECK("sys_sleep_blocks_caller", ok);
+}
+
+// +25 state: resume() is only for suspended processes
+static void resume_rejects_sleeper(void) {
+    pid v = g_sleeper;
+    uint64 r;
+    pid p = ERR;
+    bool still = false;
+    if (validpid(v)) {
+        uint64 a[7] = { (uint64) v };
+        p = usys(SYS_RESUME, a, &r);
+        still = STATE(v) == PROC_SLEEP;
+        sleep_abort(v);
+        drop(v);
+    } else {
+        r = 0;
+    }
+
+    CHECK("sys_resume_rejects_sleeper",
+          validpid(p) && (int64) r == ERR && still);
+}
+
+static void write_user_str_ok(void) {
+    uint64 r;
+    kputs("  [EXPECTED] U-mode write() prints kid, no [LEAK] line:");
+    pid p = usys(SYS_WRITE, (uint64[7]){ NAME }, &r);
+    kputs("");
+
+    CHECK("sys_write_user_str_ok", validpid(p) && r == OK);
+}
+
+// +100 disclosure: write() of a kernel VA must not print it
+static void write_rejects_kernel_va(void) {
+    uint64 r;
+    pid p = usys(SYS_WRITE, (uint64[7]){ (uint64) leak }, &r);
+    kputs("");
+
+    CHECK("sys_write_rejects_kernel_va", validpid(p) && (int64) r == ERR);
+}
+
+// usys(SYS_CREATE, ...) with fn = ufix_text; the child (or ERR) in *c.
+// ABI: a6 = arg count, a7 = pointer to the args array
+static pid create_run(uint64 n, uint64 argv, pid *c, uint64 *r) {
+    uint64 a[7] = { (uint64) ufix_text, 1, 1, 1, NAME, n, argv };
+    pid p = usys(SYS_CREATE, a, r);
+    *c = validpid(p) ? (pid) *r : ERR;
+    return p;
+}
+
+static void create_enters_fn_and_keeps_name(void) {
+    uint64 r;
+    pid c, p = create_run(0, 0, &c, &r);
+    const char *n = validpid(c) ? g_process_table[c].name : "";
+    bool name = n[0] == 'k' && n[1] == 'i' && n[2] == 'd' && n[3] == 0;
+    bool entry = validpid(c) && frame(c)->sepc == (uint64) ufix_text;
+    drop(c);
+
+    CHECK("sys_create_enters_fn", validpid(p) && entry);
+    CHECK("sys_create_keeps_name", validpid(c) && name);
+}
+
+// +100 disclosure: a kernel VA passed as a user arg must not be read
+static void create_args_no_kernel_read(void) {
+    uint64 r;
+    pid c, p = create_run(1, (uint64) &kword, &c, &r);
+    bool leaked = validpid(c) && frame(c)->a0 == kword;
+    drop(c);
+
+    CHECK("sys_create_args_no_kernel_read", validpid(p) && !leaked);
+}
+
+void test_syscall(void) {
+    getpid_returns_caller();
+    bad_codes_return_err();
+    sem_ops_from_umode();
+    newsem_a0_is_sid();
+    kill_rejects_wide_pid();
+    sleep_blocks_caller();
+    resume_rejects_sleeper();
+    write_user_str_ok();
+    write_rejects_kernel_va();
+    create_enters_fn_and_keeps_name();
+    create_args_no_kernel_read();
+}
+
+// +50 panic: the kernel must read a user-VA arg through the user's table
+void test_syscall_tail(void) {
+    uint64 r;
+    pid c, p = create_run(1, (uint64) &g_ufix_data[0], &c, &r);
+    bool ok = validpid(p) && validpid(c) && frame(c)->a0 == 0x5EED;
+    drop(c);
+
+    CHECK("sys_create_passes_user_args", ok);
+}

@@ -3,7 +3,7 @@
 // U-mode code from test/user/fixture.c, linked at 0xC000_xxxx. The
 // runner's kernel table does not map it: take addresses, never deref.
 extern byte utext_start, utext_lma;
-extern uint64 g_ufix_data[2];
+extern uint64 g_ufix_data[];
 uint64 ufix_text(void);
 uint64 ufix_bump(void);
 void ufix_poke(void);
