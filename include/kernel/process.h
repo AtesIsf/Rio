@@ -15,7 +15,7 @@
 extern pid curr_pid;
 
 // for empty sem_id in the process table
-static constexpr sem PROC_NOSEM = -1;
+static constexpr sid PROC_NOSEM = -1;
 
 // process states
 enum proc_state : uint8 {
@@ -42,7 +42,7 @@ struct ProcessTableEntry {
     int32 priority;
     int32 n_stack_pages;
     int32 n_heap_pages;
-    sem sem_id;
+    sid sem_id;
     enum proc_state state;
 };
 

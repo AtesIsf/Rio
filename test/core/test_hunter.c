@@ -10,7 +10,7 @@ static process sleeper(void) {
 }
 
 static process waiter(uint64 s) {
-    sem_wait((sem) s);
+    sem_wait((sid) s);
     return OK;
 }
 
@@ -49,7 +49,7 @@ static bool kill_reaps(pid p, enum proc_state was) {
 
 // one child per kill() case; each kill's scan also passes the others
 static void kill_each_state(void) {
-    sem s = -1;
+    sid s = -1;
     (void) sem_create(0, &s);
     pid su = create(noop, false, 10, 2, 3, "susp", 0);
     pid rd = create(noop, false, 10, 1, 1, "ready", 0);

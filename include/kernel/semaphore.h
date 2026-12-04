@@ -32,16 +32,16 @@ extern struct SemEntry g_semaphores[N_SEM];
 
 void semaphore_init();
 
-syscall sem_wait(sem id);
+syscall sem_wait(sid id);
 
-syscall sem_release(sem id);
+syscall sem_release(sid id);
 
 [[nodiscard]]
-syscall sem_create(int32 count, sem *id);
+syscall sem_create(int32 count, sid *id);
 
-syscall sem_free(sem id);
+syscall sem_free(sid id);
 
-syscall sem_abort(sem id, pid proc_id);
+syscall sem_abort(sid id, pid proc_id);
 
 #define validsem(x) (x < N_SEM && x >= 0)
 

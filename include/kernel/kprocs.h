@@ -3,7 +3,7 @@
 
 #include <kernel/ktypes.h>
 
-extern sem hunter_sem;
+extern sid hunter_sem;
 process hunter();
 
 process kmain();

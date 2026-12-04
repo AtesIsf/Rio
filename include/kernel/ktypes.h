@@ -26,6 +26,8 @@ typedef int8 status_code;
 static constexpr status_code OK = 0;
 static constexpr status_code ERR = -1;
 typedef status_code process;
+typedef int32 pid;
+typedef int32 sid;
 
 // don't forget to update riostd to match!
 enum SyscallCode : uint64 {
@@ -58,8 +60,6 @@ static inline bool valid_syscall(enum SyscallCode code) {
 
 #endif
 
-typedef int32 pid;
-typedef int32 sem;
 typedef uint64 intmask;
 typedef uint64 pte_t;
 typedef status_code syscall;

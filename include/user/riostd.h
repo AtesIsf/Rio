@@ -40,6 +40,8 @@ typedef __UINT64_TYPE__ uint64;
 typedef uint8 byte;
 typedef int8 status_code;
 typedef status_code process;
+typedef int32 pid;
+typedef int32 sid;
 static constexpr status_code OK = 0;
 static constexpr status_code ERR = -1;
 
