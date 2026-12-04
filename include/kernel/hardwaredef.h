@@ -15,8 +15,26 @@ static constexpr uint64 RAM_SIZE = 128 * 1024 * 1024;
 
 /* qemu virt devices */
 
+/**
+ * UART important registers (NS16550A, byte offsets from UART_ADDR)
+ * Source: pc16550d.pdf, Table 1 p.17 (column order), Table 2 p.18
+ *
+ * Offset   DLAB  Read                          Write
+ * ---      ----  ----------------------------  ------------------
+ * 0        0     RBR (received byte)           THR (byte to send)
+ * 1        0     IER                           IER
+ * 0/1      1     DLL / DLM (divisor low/high)  DLL / DLM
+ * 2        x     IIR                           FCR
+ * 3        x     LCR                           LCR
+ * 4        x     MCR                           MCR
+ * 5        x     LSR                           (do not write)
+ * 7        x     Scratch                       Scratch
+ */
+
 #define UART_ADDR ((byte *) 0x10000000) 
 static constexpr uint32 UART_IRQ = 10;
+
+static constexpr uint64 UART_LSR_OFFSET = 5;
 
 #define VIRTIO_ADDR ((byte *) 0x10001000)
 static constexpr uint32 VIRTIO_IRQ = 1;
