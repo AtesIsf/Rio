@@ -166,12 +166,8 @@ status_code handler_syscall() {
             break;
 
         case SYS_NEWSEM:
-            if (frame->a1 >= N_SEM) {
-                result = ERR;
-            } else {
-                sid sem;
-                result = sem_create(frame->a1, &sem) == OK ? sem : ERR;
-            }
+            sid sem;
+            result = sem_create(frame->a1, &sem) == OK ? sem : ERR;
             break;
         case SYS_SEMWAIT:
             if (frame->a1 >= N_SEM) {
