@@ -52,6 +52,10 @@ enum SyscallCode : uint64 {
     SYS_NCODES,
 };
 
+static inline bool valid_syscall(enum SyscallCode code) {
+    return code < SYS_NCODES;
+}
+
 #endif
 
 typedef int32 pid;

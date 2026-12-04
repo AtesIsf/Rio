@@ -68,10 +68,19 @@ enum SyscallCode : uint64 {
     SYS_NCODES,
 };
 
+static inline bool valid_syscall(enum SyscallCode code) {
+    return code < SYS_NCODES;
+}
+
 #endif
 
 /* prototypes */
 
-status_code syscall(enum SyscallCode code);
+/**
+ * The array size must be 7 regardless of the paramter count of the requested
+ * syscall. Otherwise, get ready for a scary amount of undefined accesses.
+ */
+
+int64 syscall(enum SyscallCode code, int64 args[7]);
 
 #endif
