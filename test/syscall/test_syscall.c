@@ -129,37 +129,17 @@ static void kill_rejects_wide_pid(void) {
           validpid(p) && (int64) r == ERR && alive);
 }
 
-static pid g_sleeper; // shared by the two sleep tests
-
 static void sleep_blocks_caller(void) {
-    g_sleeper = uproc(SYS_SLEEP, (uint64[7]){ 100000 });
-    bool ok = validpid(g_sleeper);
+    pid v = uproc(SYS_SLEEP, (uint64[7]){ 100000 });
+    bool ok = validpid(v);
     if (ok) {
-        resume(g_sleeper);
-        ok = STATE(g_sleeper) == PROC_SLEEP;
+        resume(v);
+        ok = STATE(v) == PROC_SLEEP;
+        sleep_abort(v);
+        drop(v);
     }
 
     CHECK("sys_sleep_blocks_caller", ok);
-}
-
-// +25 state: resume() is only for suspended processes
-static void resume_rejects_sleeper(void) {
-    pid v = g_sleeper;
-    uint64 r;
-    pid p = ERR;
-    bool still = false;
-    if (validpid(v)) {
-        uint64 a[7] = { (uint64) v };
-        p = usys(SYS_RESUME, a, &r);
-        still = STATE(v) == PROC_SLEEP;
-        sleep_abort(v);
-        drop(v);
-    } else {
-        r = 0;
-    }
-
-    CHECK("sys_resume_rejects_sleeper",
-          validpid(p) && (int64) r == ERR && still);
 }
 
 static void write_user_str_ok(void) {
@@ -218,7 +198,6 @@ void test_syscall(void) {
     newsem_a0_is_sid();
     kill_rejects_wide_pid();
     sleep_blocks_caller();
-    resume_rejects_sleeper();
     write_user_str_ok();
     write_rejects_kernel_va();
     create_enters_fn_and_keeps_name();

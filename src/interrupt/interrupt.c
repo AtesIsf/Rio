@@ -155,24 +155,44 @@ status_code handler_syscall() {
             result = resume(frame->a1);
             break;
         case SYS_KILL:
-            result = kill(frame->a1);
+            if (frame->a1 >= N_PROCS) {
+                result = ERR;
+            } else {
+                result = kill(frame->a1);
+            }
             break;
         case SYS_GETPID:
             result = curr_pid;
             break;
 
         case SYS_NEWSEM:
-            result = ERR;
-            (void) sem_create(frame->a1, (sid *) &result);
+            if (frame->a1 >= N_SEM) {
+                result = ERR;
+            } else {
+                sid sem;
+                result = sem_create(frame->a1, &sem) == OK ? sem : ERR;
+            }
             break;
         case SYS_SEMWAIT:
-            result = sem_wait(frame->a1);
+            if (frame->a1 >= N_SEM) {
+                result = ERR;
+            } else {
+                result = sem_wait(frame->a1);
+            }
             break;
         case SYS_SEMRELEASE:
-            result = sem_release(frame->a1);
+            if (frame->a1 >= N_SEM) {
+                result = ERR;
+            } else {
+                result = sem_release(frame->a1);
+            }
             break;
         case SYS_SEMFREE:
-            result = sem_free(frame->a1);
+            if (frame->a1 >= N_SEM) {
+                result = ERR;
+            } else {
+                result = sem_free(frame->a1);
+            }
             break;
 
         case SYS_SLEEP:
@@ -183,11 +203,13 @@ status_code handler_syscall() {
             pte_t *pte = pte_walk(g_process_table[curr_pid].page_table_root,
                                     (byte *) frame->a1, false);
             if (pte == nullptr
-                    || ((*pte & (PTE_V | PTE_R)) != (PTE_V | PTE_R))) {
+                    || ((*pte & (PTE_V | PTE_R | PTE_U))
+                            != (PTE_V | PTE_R | PTE_U))) {
                 result = ERR;
             } else {
-                const char *str = (const char *) PTE2PA((uint64) *pte);
-                result = kprint(str);
+                char *str = (char *) PTE2PA((uint64) *pte);
+                str = (char *) (((uint64) str) + (frame->a1 % PAGE_SIZE));
+                result = kprint((const char *) str);
             }
             break;
         case SYS_READ:
@@ -217,23 +239,36 @@ pid handle_syscreate(struct TrapFrame *frame) {
 
     pte_t *pte = pte_walk(g_process_table[curr_pid].page_table_root,
                             (byte *) frame->a1, false);
-    if (pte == nullptr || ((*pte & (PTE_V | PTE_R)) != (PTE_V | PTE_R))) {
+    if (pte == nullptr || ((*pte & (PTE_V | PTE_R | PTE_U))
+                            != (PTE_V | PTE_R | PTE_U))) {
         return ERR;
     }
-    void *fn = (void *) PTE2PA((uint64) *pte);
+    void *fn = (void *) frame->a1;
 
     pte = pte_walk(g_process_table[curr_pid].page_table_root,
                             (byte *) frame->a5, false);
-    if (pte == nullptr || ((*pte & (PTE_V | PTE_R)) != (PTE_V | PTE_R))) {
+    if (pte == nullptr || ((*pte & (PTE_V | PTE_R | PTE_U))
+                            != (PTE_V | PTE_R | PTE_U))) {
         return ERR;
     }
-    const char *name = (const char *) PTE2PA((uint64) *pte);
+
+    // could cause a dangling pointer!
+    char *name = (char *) PTE2PA((uint64) *pte);
+    name = (char *) (((uint64) name) + (frame->a5 % PAGE_SIZE));
 
     // I'm lowkey cheating the system here
 
     uint64 args[16];
     for (uint64 i = 0; i < frame->a6; i++) {
-        args[i] = ((uint64 *)frame->a7)[i];
+        uint64 va = frame->a7 + i * sizeof(uint64);
+        pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                       (byte *) va, false);
+        if (va % sizeof(uint64) != 0 || pte == nullptr
+                || (*pte & (PTE_V | PTE_R | PTE_U))
+                        != (PTE_V | PTE_R | PTE_U)) {
+            return ERR;
+        }
+        args[i] = *(uint64 *) (PTE2PA((uint64) *pte) + va % PAGE_SIZE);
     }
 
     pid proc = create(fn, true, frame->a2, frame->a3, frame->a4,
