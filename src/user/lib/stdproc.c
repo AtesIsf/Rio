@@ -27,7 +27,7 @@ pid create(void *fn, int32 priority, uint32 n_stack_pages,
     return syscall(SYS_CREATE, args);
 }
 
-int32 resume(pid id) {
+status_code resume(pid id) {
     uint64 args[7];
     args[0] = id;
     return syscall(SYS_RESUME, args);
