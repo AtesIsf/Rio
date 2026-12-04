@@ -19,7 +19,7 @@ static void nesting(void) {
 
 // Every early-return path must give back the SIE state it found.
 static bool errors_keep(bool want) {
-    sem s = -1;
+    sid s = -1;
     bool ok = true;
 
 #define STEP(call) do { ok &= ((call) == ERR) && (sie() == want); } while (0)

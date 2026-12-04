@@ -141,46 +141,86 @@ status_code handler_syscall() {
     struct TrapFrame *frame = (struct TrapFrame *) TRAP_FRAME_ADDR;
     frame->sepc += 4; // prevents forever loop by advancing user pc
 
-    // better to make this int64 instead of status code due to SYS_GETPID
+    // better to make this uint64 instead of status code due to SYS_GETPID
     int64 result = OK;
 
-    switch (frame->a7) {
+    switch (frame->a0) {
         case SYS_EXIT:
             result = kill(curr_pid);
             break;
         case SYS_CREATE:
+            result = handle_syscreate(frame);
             break;
         case SYS_RESUME:
-            result = resume(curr_pid);
+            result = resume(frame->a1);
             break;
         case SYS_KILL:
-            // result = kill(??);
+            if (frame->a1 >= N_PROCS) {
+                result = ERR;
+            } else {
+                result = kill(frame->a1);
+            }
             break;
         case SYS_GETPID:
             result = curr_pid;
             break;
 
         case SYS_NEWSEM:
+            if (frame->a1 >= N_SEM) {
+                result = ERR;
+            } else {
+                sid sem;
+                result = sem_create(frame->a1, &sem) == OK ? sem : ERR;
+            }
             break;
         case SYS_SEMWAIT:
+            if (frame->a1 >= N_SEM) {
+                result = ERR;
+            } else {
+                result = sem_wait(frame->a1);
+            }
             break;
         case SYS_SEMRELEASE:
+            if (frame->a1 >= N_SEM) {
+                result = ERR;
+            } else {
+                result = sem_release(frame->a1);
+            }
             break;
         case SYS_SEMFREE:
+            if (frame->a1 >= N_SEM) {
+                result = ERR;
+            } else {
+                result = sem_free(frame->a1);
+            }
             break;
 
         case SYS_SLEEP:
-            // result = sleep(??);
+            result = sleep(frame->a1);
             break;
 
         case SYS_WRITE:
+            pte_t *pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                                    (byte *) frame->a1, false);
+            if (pte == nullptr
+                    || ((*pte & (PTE_V | PTE_R | PTE_U))
+                            != (PTE_V | PTE_R | PTE_U))) {
+                result = ERR;
+            } else {
+                char *str = (char *) PTE2PA((uint64) *pte);
+                str = (char *) (((uint64) str) + (frame->a1 % PAGE_SIZE));
+                result = kprint((const char *) str);
+            }
             break;
         case SYS_READ:
+            result = ERR;
             break;
 
         case SYS_GETPAGES:
+            result = ERR;
             break;
         case SYS_FREEPAGES:
+            result = ERR;
             break;
 
         default:
@@ -190,5 +230,52 @@ status_code handler_syscall() {
     // a0 takes the return value
     frame->a0 = result;
     return result;
+}
+
+pid handle_syscreate(struct TrapFrame *frame) {
+    if (frame == nullptr || frame->a6 > 16) {
+        return ERR;
+    }
+
+    pte_t *pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                            (byte *) frame->a1, false);
+    if (pte == nullptr || ((*pte & (PTE_V | PTE_R | PTE_U))
+                            != (PTE_V | PTE_R | PTE_U))) {
+        return ERR;
+    }
+    void *fn = (void *) frame->a1;
+
+    pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                            (byte *) frame->a5, false);
+    if (pte == nullptr || ((*pte & (PTE_V | PTE_R | PTE_U))
+                            != (PTE_V | PTE_R | PTE_U))) {
+        return ERR;
+    }
+
+    // could cause a dangling pointer!
+    char *name = (char *) PTE2PA((uint64) *pte);
+    name = (char *) (((uint64) name) + (frame->a5 % PAGE_SIZE));
+
+    // I'm lowkey cheating the system here
+
+    uint64 args[16];
+    for (uint64 i = 0; i < frame->a6; i++) {
+        uint64 va = frame->a7 + i * sizeof(uint64);
+        pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                       (byte *) va, false);
+        if (va % sizeof(uint64) != 0 || pte == nullptr
+                || (*pte & (PTE_V | PTE_R | PTE_U))
+                        != (PTE_V | PTE_R | PTE_U)) {
+            return ERR;
+        }
+        args[i] = *(uint64 *) (PTE2PA((uint64) *pte) + va % PAGE_SIZE);
+    }
+
+    pid proc = create(fn, true, frame->a2, frame->a3, frame->a4,
+                    name, frame->a6, args[0], args[1], args[2], args[3],
+                    args[4], args[5], args[6], args[7], args[8], args[9],
+                    args[10], args[11], args[12], args[13], args[14], args[15]);
+
+    return proc;
 }
 

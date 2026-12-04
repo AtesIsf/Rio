@@ -3,6 +3,6 @@
 
 .globl user_proc_exit
 user_proc_exit:
-    li a7, 0 # SYS_EXIT
+    li a0, 0 # SYS_EXIT
     ecall
     j .

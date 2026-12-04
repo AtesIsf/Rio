@@ -40,6 +40,8 @@ typedef __UINT64_TYPE__ uint64;
 typedef uint8 byte;
 typedef int8 status_code;
 typedef status_code process;
+typedef int32 pid;
+typedef int32 sid;
 static constexpr status_code OK = 0;
 static constexpr status_code ERR = -1;
 
@@ -68,10 +70,39 @@ enum SyscallCode : uint64 {
     SYS_NCODES,
 };
 
+static inline bool valid_syscall(enum SyscallCode code) {
+    return code < SYS_NCODES;
+}
+
 #endif
 
 /* prototypes */
 
-status_code syscall(enum SyscallCode code);
+/**
+ * The array size must be 7 regardless of the paramter count of the requested
+ * syscall. Otherwise, get ready for a scary amount of undefined accesses.
+ */
+
+uint64 syscall(enum SyscallCode code, uint64 args[7]);
+
+status_code exit();
+pid create(void *fn, int32 priority, uint32 n_stack_pages,
+           uint32 n_heap_pages, const char *name, uint32 n_args, ...);
+status_code resume(pid id);
+status_code kill(pid id);
+pid get_pid();
+
+sid new_semaphore(int32 count);
+status_code semaphore_wait(sid sem);
+status_code semaphore_release(sid sem);
+status_code free_semaphore(sid sem);
+
+status_code sleep(uint64 ms);
+
+status_code write(const char *str);
+status_code read(byte *buf, uint64 len);
+
+byte *get_pages(uint64 n_pages);
+status_code free_pages(uint64 n_pages);
 
 #endif

@@ -26,7 +26,7 @@ flowchart, including all contributing files and the public API endpoints
 | :--- | :--- |
 | `process kmain(void)` | Main kernel process, created by the boot sequence (priority 64, kernel thread). Creates and resumes `hunter` (priority `INT32_MAX`), then the user-space `init` (priority 64), and returns. |
 | `process hunter(void)` | Reaper daemon. Creates `hunter_sem` (count 0), then waits on it. Each time it wakes, it scans pids `1..N_PROCS-1` and frees every `PROC_ZOMBIE`: stack, heap, kernel stack, user image, trap frame and private page tables. The slot then becomes `PROC_EMPTY`. Never returns. |
-| `extern sem hunter_sem` | Semaphore that `kill` releases to wake `hunter`. |
+| `extern sid hunter_sem` | Semaphore that `kill` releases to wake `hunter`. |
 | `void panic(const char *msg)` | Prints `msg`, disables interrupts and halts. Never returns. |
 
 ## Memory Manager
@@ -112,11 +112,11 @@ flowchart, including all contributing files and the public API endpoints
 
 | Endpoint | Description |
 | :--- | :--- |
-| `syscall sem_create(int32 count, sem *id)` | Allocates an unused semaphore initialized with `count` and returns its descriptor ID. |
-| `syscall sem_wait(sem id)` | Decrements the semaphore count; if it goes negative, places the calling process into the semaphore wait lobby and yields the CPU. |
-| `syscall sem_release(sem id)` | Increments the semaphore count; if processes are waiting, dequeues the next process from the lobby and resumes it. |
-| `syscall sem_free(sem id)` | Deallocates a semaphore and unblocks/resumes all waiting processes. |
-| `syscall sem_abort(sem id, pid proc_id)` | Removes a waiting process from a semaphore without granting the resource. |
+| `syscall sem_create(int32 count, sid *id)` | Allocates an unused semaphore initialized with `count` and returns its descriptor ID. |
+| `syscall sem_wait(sid id)` | Decrements the semaphore count; if it goes negative, places the calling process into the semaphore wait lobby and yields the CPU. |
+| `syscall sem_release(sid id)` | Increments the semaphore count; if processes are waiting, dequeues the next process from the lobby and resumes it. |
+| `syscall sem_free(sid id)` | Deallocates a semaphore and unblocks/resumes all waiting processes. |
+| `syscall sem_abort(sid id, pid proc_id)` | Removes a waiting process from a semaphore without granting the resource. |
 
 ## Timed Event Manager
 **Files:** `include/kernel/delta.h`, `src/timed/delta.c`, `include/kernel/sleep.h`, `src/timed/sleep.c`, `include/kernel/clock.h`, `src/timed/clock.c`

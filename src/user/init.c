@@ -7,8 +7,9 @@
  */
 
 process init(void) {
-    syscall(SYS_CREATE);
-    syscall(SYS_WRITE);
+    write("----------------\n");
+    write(" Welcome to RIO \n");
+    write("----------------\n");
     return OK;
 }
 

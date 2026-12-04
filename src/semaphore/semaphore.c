@@ -12,7 +12,7 @@ void semaphore_init() {
     } 
 }
 
-syscall sem_wait(sem id) {
+syscall sem_wait(sid id) {
     intmask mask = interrupt_save();
 
     if (!validsem(id)) {
@@ -38,7 +38,7 @@ syscall sem_wait(sem id) {
     return OK;
 }
 
-syscall sem_release(sem id) {
+syscall sem_release(sid id) {
     intmask mask = interrupt_save();
 
     if (!validsem(id)) {
@@ -64,7 +64,7 @@ syscall sem_release(sem id) {
     return OK;
 }
 
-syscall sem_create(int32 count, sem *id) {
+syscall sem_create(int32 count, sid *id) {
     intmask mask = interrupt_save();
 
     if (count < 0 || id == nullptr) {
@@ -72,7 +72,7 @@ syscall sem_create(int32 count, sem *id) {
         return ERR;
     }
 
-    sem found_sem = -1;
+    sid found_sem = -1;
     for (int32 i = 0; i < N_SEM; i++) {
         if (g_semaphores[i].state == SEM_FREE) {
             found_sem = i;
@@ -94,7 +94,7 @@ syscall sem_create(int32 count, sem *id) {
     return OK;
 }
 
-syscall sem_free(sem id) {
+syscall sem_free(sid id) {
     intmask mask = interrupt_save();
 
     if (!validsem(id) || g_semaphores[id].state == SEM_FREE) {
@@ -124,7 +124,7 @@ syscall sem_free(sem id) {
  * or the operation fails.
  */
 
-syscall sem_abort(sem id, pid proc_id) {
+syscall sem_abort(sid id, pid proc_id) {
     intmask mask = interrupt_save();
 
     if (!validsem(id) || !validpid(proc_id)

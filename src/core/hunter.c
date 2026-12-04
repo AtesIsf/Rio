@@ -5,7 +5,7 @@ extern byte utext_start;
 extern byte udata_end;
 
 /* the hunter's semaphore */
-sem hunter_sem;
+sid hunter_sem;
 
 static void free_entry(pid id) {
     intmask mask = interrupt_save();

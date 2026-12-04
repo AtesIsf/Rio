@@ -10,11 +10,11 @@ static process sleeper(void) {
 }
 
 static process waiter(uint64 s) {
-    sem_wait((sem) s);
+    sem_wait((sid) s);
     return OK;
 }
 
-static bool in_state(pid p, enum proc_state st) {
+static bool in_state(pid p, enum ProcState st) {
     return validpid(p) && g_process_table[p].state == st;
 }
 
@@ -30,7 +30,7 @@ static bool hunter_blocked(void) {
 // kill frees stack, heap and the slot; roadmap 4.1 adds the kernel stack.
 // The INT32_MAX hunter preempts inside kill, so all of it holds once kill
 // returns: a second kfree of each page is ERR.
-static bool kill_reaps(pid p, enum proc_state was) {
+static bool kill_reaps(pid p, enum ProcState was) {
     if (!in_state(p, was)) {
         kill(p);
         return false;
@@ -49,7 +49,7 @@ static bool kill_reaps(pid p, enum proc_state was) {
 
 // one child per kill() case; each kill's scan also passes the others
 static void kill_each_state(void) {
-    sem s = -1;
+    sid s = -1;
     (void) sem_create(0, &s);
     pid su = create(noop, false, 10, 2, 3, "susp", 0);
     pid rd = create(noop, false, 10, 1, 1, "ready", 0);
@@ -84,7 +84,7 @@ static void kill_each_state(void) {
 // skip a zombie-marked null proc would turn EMPTY and be handed out by
 // create, so the mark is undone right after one scan.
 static void skips_null_proc(void) {
-    enum proc_state st = g_process_table[0].state;
+    enum ProcState st = g_process_table[0].state;
     g_process_table[0].state = PROC_ZOMBIE;
     pid bait = create(noop, false, 10, 1, 1, "bait", 0);
     status_code k = kill(bait); // a non-self kill runs one scan

@@ -3,7 +3,7 @@
 // U-mode code from test/user/fixture.c, linked at 0xC000_xxxx. The
 // runner's kernel table does not map it: take addresses, never deref.
 extern byte utext_start, utext_lma;
-extern uint64 g_ufix_data[2];
+extern uint64 g_ufix_data[];
 uint64 ufix_text(void);
 uint64 ufix_bump(void);
 void ufix_poke(void);
@@ -59,7 +59,7 @@ static void stack_args(void) {
 }
 
 // roadmap 2.2/2.4/2.5: sret enters fn in U-mode (SPP = 0, SPIE = 1), its
-// return runs the user_proc_exit stub (a7 = SYS_EXIT) and the runner
+// return runs the user_proc_exit stub (a0 = SYS_EXIT) and the runner
 // comes back on kernel_page_table
 static void runs_and_exits(void) {
     uint64 off = (byte *) &g_ufix_data[1] - &utext_start;
@@ -78,7 +78,7 @@ static void runs_and_exits(void) {
     bool done = exited(p);
     // shortcut: reads p's freed pages; kfree does not scrub and nothing
     // kallocs between p's exit and these reads
-    bool stub = done && f->a7 == SYS_EXIT && f->a0 == 0xC0DF;
+    bool stub = done && f->a0 == SYS_EXIT;
     bool priv = done && *mine == 0xC0DF
              && *(uint64 *) (&utext_lma + off) == 0xC0DE;
     uint64 st = g_process_table[p].ctx.sstatus;

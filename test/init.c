@@ -7,7 +7,7 @@ bool reaped(pid p) {
     if (!validpid(p)) {
         return false;
     }
-    enum proc_state *st = &g_process_table[p].state;
+    enum ProcState *st = &g_process_table[p].state;
     // yields let a signaled hunter (or a stuck p) run; bounded so a
     // reaping bug fails a CHECK instead of hanging the suite
     for (int32 i = 0; i < 4 && *st != PROC_EMPTY; i++) {
@@ -44,6 +44,7 @@ process init(void) {
     test_kprint(); // may crash the kernel
     test_uvm();
     test_uproc(); // runs U-mode code: a defect here may panic
+    test_syscall(); // U-mode syscalls (no crash expected)
 
     kputs("\n============================");
     kputs("    TEST RESULT SUMMARY    ");
@@ -53,7 +54,9 @@ process init(void) {
     kputs("============================");
 
     kputs("  [RUN] null process dispatch (a hang here is a defect)");
-    test_null_proc(); // last: may hang
+    test_null_proc(); // may hang
+    kputs("  [RUN] U-mode create() with 1 arg (a panic here is a defect)");
+    test_syscall_tail(); // last: may panic
 
     *FINISHER = g_fail ? FINISH_FAIL : FINISH_PASS;
     return OK;

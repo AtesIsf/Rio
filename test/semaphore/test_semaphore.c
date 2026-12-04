@@ -4,7 +4,7 @@ static volatile int32 g_step;
 
 static process waiter(uint64 s) {
     g_step = 1;
-    sem_wait((sem) s);
+    sem_wait((sid) s);
     g_step = 2;
     return OK;
 }
@@ -14,7 +14,7 @@ static bool is_empty(pid p) {
 }
 
 // Creates a semaphore with count 0 and a priority-100 child blocked on it.
-static pid start_waiter(sem *s) {
+static pid start_waiter(sid *s) {
     g_step = 0;
     (void) sem_create(0, s);
     pid w = create(waiter, false, 100, 1, 1, "waiter", 1, (uint64) *s);
@@ -23,19 +23,19 @@ static pid start_waiter(sem *s) {
 }
 
 static void bad_create(void) {
-    sem s = -1;
+    sid s = -1;
     bool ok = sem_create(-1, &s) == ERR;
     ok &= sem_create(0, nullptr) == ERR;
     CHECK("sem_create_rejects_bad_args", ok);
 }
 
 static void bad_or_freed_id(void) {
-    sem s = -1;
+    sid s = -1;
     (void) sem_create(1, &s);
     sem_free(s);
 
     bool ok = true;
-    sem ids[3] = { -1, N_SEM, s };
+    sid ids[3] = { -1, N_SEM, s };
     for (int32 i = 0; i < 3; i++) {
         ok &= sem_wait(ids[i]) == ERR;
         ok &= sem_release(ids[i]) == ERR;
@@ -46,7 +46,7 @@ static void bad_or_freed_id(void) {
 }
 
 static void counts_without_blocking(void) {
-    sem s = -1;
+    sid s = -1;
     (void) sem_create(2, &s);
 
     status_code w1 = sem_wait(s);
@@ -61,7 +61,7 @@ static void counts_without_blocking(void) {
 }
 
 static void table_exhaustion(void) {
-    sem ids[N_SEM];
+    sid ids[N_SEM];
     int32 free_slots = 0;
     for (int32 i = 0; i < N_SEM; i++) {
         free_slots += g_semaphores[i].state == SEM_FREE;
@@ -71,7 +71,7 @@ static void table_exhaustion(void) {
     while (made < free_slots && sem_create(0, &ids[made]) == OK) {
         made++;
     }
-    sem extra;
+    sid extra;
     status_code over = sem_create(0, &extra);
     for (int32 i = 0; i < made; i++) {
         sem_free(ids[i]);
@@ -82,7 +82,7 @@ static void table_exhaustion(void) {
 }
 
 static void wait_blocks_at_zero(void) {
-    sem s;
+    sid s;
     pid w = start_waiter(&s);
 
     bool blocked = g_step == 1 &&
@@ -95,7 +95,7 @@ static void wait_blocks_at_zero(void) {
 }
 
 static void release_wakes_waiter(void) {
-    sem s;
+    sid s;
     pid w = start_waiter(&s);
 
     sem_release(s);
@@ -108,7 +108,7 @@ static void release_wakes_waiter(void) {
 }
 
 static void abort_removes_without_grant(void) {
-    sem s;
+    sid s;
     pid w = start_waiter(&s);
 
     status_code a1 = sem_abort(s, w);
@@ -124,7 +124,7 @@ static void abort_removes_without_grant(void) {
 }
 
 static void kill_waiting_restores_count(void) {
-    sem s;
+    sid s;
     pid w = start_waiter(&s);
 
     status_code k = kill(w);
@@ -139,7 +139,7 @@ static void kill_waiting_restores_count(void) {
 }
 
 static void free_wakes_waiters(void) {
-    sem s;
+    sid s;
     pid w = start_waiter(&s);
 
     status_code f = sem_free(s);
