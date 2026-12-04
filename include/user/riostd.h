@@ -81,6 +81,6 @@ static inline bool valid_syscall(enum SyscallCode code) {
  * syscall. Otherwise, get ready for a scary amount of undefined accesses.
  */
 
-int64 syscall(enum SyscallCode code, int64 args[7]);
+uint64 syscall(enum SyscallCode code, uint64 args[7]);
 
 #endif
