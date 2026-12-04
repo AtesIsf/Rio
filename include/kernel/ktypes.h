@@ -20,6 +20,7 @@ typedef __UINT64_TYPE__ uint64;
 
 #ifndef COMMON_TYPES
 #define COMMON_TYPES
+
 typedef uint8 byte;
 typedef int8 status_code;
 static constexpr status_code OK = 0;
@@ -28,11 +29,29 @@ typedef status_code process;
 
 // don't forget to update riostd to match!
 enum SyscallCode : uint64 {
-    SYS_CREATE  = 0,
-    SYS_EXIT    = 1,
-    SYS_WRITE   = 2,
+    // process management
+    SYS_EXIT,
+    SYS_CREATE,
+    SYS_RESUME,
+    SYS_KILL,
+    SYS_GETPID,
+    // semaphore
+    SYS_NEWSEM,
+    SYS_SEMWAIT,
+    SYS_SEMRELEASE,
+    SYS_SEMFREE,
+    // timed events
+    SYS_SLEEP,
+    // IO
+    SYS_WRITE,
+    SYS_READ, // TODO: console driver
+    // memory TODO: I'm thinking of something like sbrk()
+    SYS_GETPAGES,
+    SYS_FREEPAGES,
+
     SYS_NCODES,
 };
+
 #endif
 
 typedef int32 pid;

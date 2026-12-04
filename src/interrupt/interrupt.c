@@ -141,20 +141,16 @@ status_code handler_syscall() {
     struct TrapFrame *frame = (struct TrapFrame *) TRAP_FRAME_ADDR;
     frame->sepc += 4; // prevents forever loop by advancing user pc
 
+    status_code result = OK;
+
     switch (frame->a7) {
-        case SYS_CREATE:
-            kputs("create syscall");
-            break;
-        case SYS_EXIT: // sys_exit, will be defined later
-            kill(curr_pid);
-            break;
-        case SYS_WRITE:
-            kputs("write syscall");
-            break;
 
         default:
+            result = ERR;
     }
 
-    return OK;
+    // a0 takes the return value
+    frame->a0 = result;
+    return result;
 }
 

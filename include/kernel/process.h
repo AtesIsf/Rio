@@ -19,13 +19,13 @@ static constexpr sem PROC_NOSEM = -1;
 
 // process states
 enum proc_state : uint8 {
-    PROC_CURR   = 0, // current running proc
-    PROC_READY  = 1, // in ready list
-    PROC_SLEEP  = 2, // sleeping
-    PROC_WAIT   = 3, // waiting on a semaphore
-    PROC_EMPTY  = 4, // unused entry
-    PROC_SUSP   = 5, // suspended process
-    PROC_ZOMBIE = 6, // Killed, but unfreed -- managed by a kernel process
+    PROC_CURR,      // current running proc
+    PROC_READY,     // in ready list
+    PROC_SLEEP,     // sleeping
+    PROC_WAIT,      // waiting on a semaphore
+    PROC_EMPTY,     // unused entry
+    PROC_SUSP,      // suspended process
+    PROC_ZOMBIE,    // Killed, but unfreed -- managed by a kernel process
 };
 
 // Process table

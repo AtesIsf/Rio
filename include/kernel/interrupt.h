@@ -14,10 +14,10 @@
 // TODO: Add more later
 /* IRQ DEFINITIONS */
 typedef enum irq : uint8 {
-    IRQ_UNKNOWN     = 0,
-    IRQ_CLOCK       = 1,
-    IRQ_PG_FAULT    = 2,
-    IRQ_SYSCALL     = 3,
+    IRQ_UNKNOWN,
+    IRQ_CLOCK,
+    IRQ_PG_FAULT,
+    IRQ_SYSCALL,
     IRQ_COUNT, // keep last: sizes the handler table
 } irq;
 

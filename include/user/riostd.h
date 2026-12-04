@@ -36,6 +36,7 @@ typedef __UINT64_TYPE__ uint64;
 
 #ifndef COMMON_TYPES
 #define COMMON_TYPES
+
 typedef uint8 byte;
 typedef int8 status_code;
 typedef status_code process;
@@ -44,9 +45,26 @@ static constexpr status_code ERR = -1;
 
 // don't forget to update ktypes to match!
 enum SyscallCode : uint64 {
-    SYS_CREATE  = 0,
-    SYS_EXIT    = 1,
-    SYS_WRITE   = 2,
+    // process management
+    SYS_EXIT,
+    SYS_CREATE,
+    SYS_RESUME,
+    SYS_KILL,
+    SYS_GETPID,
+    // semaphore
+    SYS_NEWSEM,
+    SYS_SEMWAIT,
+    SYS_SEMRELEASE,
+    SYS_SEMFREE,
+    // timed events
+    SYS_SLEEP,
+    // IO
+    SYS_WRITE,
+    SYS_READ, // TODO: console driver
+    // memory TODO: I'm thinking of something like sbrk()
+    SYS_GETPAGES,
+    SYS_FREEPAGES,
+
     SYS_NCODES,
 };
 

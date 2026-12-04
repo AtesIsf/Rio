@@ -16,8 +16,8 @@
 static constexpr pid SEMQUEUE_NULL = -1;
 
 enum sem_state : uint8 {
-    SEM_FREE = 0,
-    SEM_USED = 1,
+    SEM_FREE,
+    SEM_USED,
 };
 
 struct SemEntry {
