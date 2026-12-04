@@ -24,6 +24,7 @@ flowchart, including all contributing files and the public API endpoints
 
 | Endpoint | Description |
 | :--- | :--- |
+| `void __kentry(void)` | S-mode entry point reached from `boot.s`. Initializes memory, interrupts, paging, the process table, lobbies, semaphores, the delta list, the ready queue and the clock, enables `sstatus.SIE`, creates and resumes `kmain` (priority 64), then spins forever as the null process (pid 0). |
 | `process kmain(void)` | Main kernel process, created by the boot sequence (priority 64, kernel thread). Creates and resumes `hunter` (priority `INT32_MAX`), then the user-space `init` (priority 64), and returns. |
 | `process hunter(void)` | Reaper daemon. Creates `hunter_sem` (count 0), then waits on it. Each time it wakes, it scans pids `1..N_PROCS-1` and frees every `PROC_ZOMBIE`: stack, heap, kernel stack, user image, trap frame and private page tables. The slot then becomes `PROC_EMPTY`. Never returns. |
 | `extern sid hunter_sem` | Semaphore that `kill` releases to wake `hunter`. |
@@ -57,8 +58,9 @@ flowchart, including all contributing files and the public API endpoints
 
 | Endpoint | Description |
 | :--- | :--- |
+| `void process_table_init(void)` | Marks every slot except pid 0 as `PROC_EMPTY` and gives pid 0 (the null process) `kernel_page_table`. |
 | `syscall create(void *fn, bool user_space, int32 priority, uint32 n_stack_pages, uint32 n_heap_pages, const char *name, int32 n_args, ...)` | Allocates the stack, heap and kernel stack, and sets up a new suspended process (`PROC_SUSP`). For a user process, also builds its address space (`user_vm_init`) and a trap frame that enters `fn` in U-mode, with its arguments in `a0..a7` and the rest on the user stack. Returns the pid or `ERR`. |
-| `syscall resume(pid id)` | Transitions a process to `PROC_READY`, inserts it into the scheduler ready queue, and calls `yield()`. Returns `ERR` for `PROC_CURR`, `PROC_READY`, `PROC_EMPTY` and `PROC_ZOMBIE` processes. |
+| `syscall resume(pid id)` | Transitions a process to `PROC_READY`, inserts it into the scheduler ready queue, and calls `yield()`. Returns `ERR` for an invalid pid and for `PROC_CURR`, `PROC_READY`, `PROC_EMPTY` and `PROC_ZOMBIE` processes. Accepts `PROC_SUSP`, `PROC_SLEEP` and `PROC_WAIT`, so the semaphore and delta-list code can wake the processes they dequeue. |
 | `syscall kill(pid id)` | Removes a process from its queue (ready queue, semaphore lobby, or delta list), marks it `PROC_ZOMBIE` and releases `hunter_sem`. The hunter frees its resources before `kill` returns. Never returns when killing the current process. Rejects pid 0, `PROC_EMPTY` and `PROC_ZOMBIE`. |
 | `void procend(void)` | Return address of every kernel thread; kills the current process. |
 | `int32 get_valid_pid(void)` | Returns the lowest `PROC_EMPTY` slot, or -1 if the table is full. |
@@ -73,15 +75,21 @@ flowchart, including all contributing files and the public API endpoints
 | `void interrupts_init(void)` | Fills the handler table and points `stvec` at `dispatch_interrupt`. |
 | `void dispatch_interrupt(void)` | Assembly S-mode trap vector: saves caller-saved registers on the kernel stack, calls `handle_interrupt`, restores them and runs `sret`. |
 | `status_code handle_interrupt(void)` | Maps `scause` to an IRQ (`get_irq`) and calls its handler. |
-| `irq get_irq(void)` | Returns `IRQ_CLOCK`, `IRQ_PG_FAULT` (instruction, load and store page faults) or `IRQ_SYSCALL` for the current `scause`. Panics on any other cause. |
+| `irq get_irq(void)` | Returns `IRQ_CLOCK`, `IRQ_PG_FAULT` (instruction, load and store page faults) or `IRQ_SYSCALL` for the current `scause`. External and software interrupts return `IRQ_UNKNOWN` (not handled yet). Panics on any other cause. |
 | `status_code handler_clock(void)` | Re-arms `stimecmp`, advances the delta list, and yields every `QUANTUM` ticks. |
 | `status_code handler_page_fault(void)` | Kills the current process for a U-mode fault; panics for an S-mode fault. |
-| `status_code handler_syscall(void)` | Advances the user `sepc` past `ecall` and dispatches on `a7` (see [User Space](#user-space)). |
+| `status_code handler_syscall(void)` | Advances the user `sepc` past `ecall`, dispatches on the syscall number in `a0`, and writes the result back to `a0` (see [User Space](#user-space)). |
+| `pid handle_syscreate(struct TrapFrame *frame)` | Kernel side of `SYS_CREATE`. Checks that `fn`, `name` and each argument lie in user-readable pages (`PTE_V\|PTE_R\|PTE_U`), copies up to 16 arguments in through their physical addresses, and calls `create` with `user_space = true`. Returns the new pid or `ERR`. |
 | `intmask interrupt_save(void)` | Atomically disables supervisor interrupts (`sstatus.SIE`) and returns the previous interrupt mask (enters a critical section). |
 | `void interrupt_restore(intmask mask)` | Restores supervisor interrupts to the given mask state (exits a critical section). |
 
 ## User Space
-**Files:** `src/memory/usertrap.s`, `src/interrupt/interrupt.c`, `src/user/userexit.s`, `include/user/init.h`, `src/user/init.c`, `include/user/riostd.h`
+**Files:** `src/memory/usertrap.s`, `src/interrupt/interrupt.c`, `src/user/userexit.s`, `include/user/init.h`, `src/user/init.c`, `include/user/riostd.h`, `src/user/lib/syscall.s`, `src/user/lib/stdproc.c`, `src/user/lib/stdsem.c`, `src/user/lib/stdtimed.c`, `src/user/lib/stdcon.c`, `src/user/lib/stdmem.c`
+
+User code (`src/user/`) is linked at `0xC000_0000` and has its own
+symbol namespace: the Makefile links it into one object and keeps only
+`init` and `user_proc_exit` global, so user and kernel names never
+clash.
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -89,12 +97,34 @@ flowchart, including all contributing files and the public API endpoints
 | `void userret(void)` | Restores the user registers from the trap frame, runs `fence.i`, and runs `sret` into U-mode. |
 | `void handler_user_trap(void)` | Points `stvec` at `dispatch_interrupt`, handles the trap via `handle_interrupt`, then calls `prepare_return`. |
 | `void prepare_return(void)` | Before returning to U-mode: disables interrupts, sets `stvec = usertrap`, fills the trap frame's `kernel_sp` and `kernel_trap`, sets `sepc`, and sets `sstatus` (`SPP = 0`, `SPIE = 1`). |
-| `void user_proc_exit(void)` | User-mode return address of every user process (`.utext`): calls `sys_exit`. |
-| `process init(void)` | First user-space process, started by `kmain`. |
+| `void user_proc_exit(void)` | User-mode return address of every user process (`.utext`): puts `SYS_EXIT` in `a0` and runs `ecall`. |
+| `process init(void)` | First user-space process, started by `kmain`. Prints the welcome banner with `write()`. |
+| `uint64 syscall(enum SyscallCode code, uint64 args[7])` | Assembly user stub: loads `args[0..6]` into `a1..a7` (the code is already in `a0`), runs `ecall` and returns `a0`. The array must always hold 7 elements. |
 
-| Syscall | `a7` | Description |
-| :--- | :---: | :--- |
-| `sys_exit` | 1 | Kills the calling process. |
+### Syscall ABI
+
+`a0` holds the syscall number, `a1..a7` hold up to 7 arguments, and the
+result comes back in `a0`. The numbers are `enum SyscallCode`, defined
+identically in `include/user/riostd.h` and `include/kernel/ktypes.h`.
+Every wrapper below lives in `src/user/lib/` and calls `syscall()`.
+
+| Syscall | `a0` | User wrapper | Kernel behaviour |
+| :--- | :---: | :--- | :--- |
+| `SYS_EXIT` | 0 | `status_code exit()` | `kill(curr_pid)`. Never returns. |
+| `SYS_CREATE` | 1 | `pid create(void *fn, int32 priority, uint32 n_stack_pages, uint32 n_heap_pages, const char *name, uint32 n_args, ...)` | `handle_syscreate`: `a1` fn, `a2` priority, `a3` stack pages, `a4` heap pages, `a5` name, `a6` arg count (at most 16), `a7` pointer to the argument array. Creates a suspended user process and returns its pid, or `ERR`. User space cannot create kernel processes. |
+| `SYS_RESUME` | 2 | `status_code resume(pid id)` | `resume(a1)`. |
+| `SYS_KILL` | 3 | `status_code kill(pid id)` | `ERR` if `a1 >= N_PROCS`, otherwise `kill(a1)`. |
+| `SYS_GETPID` | 4 | `pid get_pid()` | Returns `curr_pid`. |
+| `SYS_NEWSEM` | 5 | `sid new_semaphore(int32 count)` | `sem_create(a1)` with `a1` as the starting count. Returns the new sid or `ERR`. |
+| `SYS_SEMWAIT` | 6 | `status_code semaphore_wait(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_wait(a1)`. |
+| `SYS_SEMRELEASE` | 7 | `status_code semaphore_release(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_release(a1)`. |
+| `SYS_SEMFREE` | 8 | `status_code free_semaphore(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_free(a1)`. |
+| `SYS_SLEEP` | 9 | `status_code sleep(uint64 ms)` | `sleep(a1)`. |
+| `SYS_WRITE` | 10 | `status_code write(const char *str)` | Translates `a1` through the caller's page table (requires `PTE_V\|PTE_R\|PTE_U`) and prints it with `kprint`. The string must not cross a page boundary. |
+| `SYS_READ` | 11 | `status_code read(byte *buf, uint64 len)` | Not implemented: returns `ERR`. |
+| `SYS_GETPAGES` | 12 | `byte *get_pages(uint64 n_pages)` | Not implemented: returns `ERR`. |
+| `SYS_FREEPAGES` | 13 | `status_code free_pages(uint64 n_pages)` | Not implemented: returns `ERR`. |
+| unknown | ≥ 14 | — | Returns `ERR`. |
 
 ## CPU Scheduler
 **Files:** `include/kernel/scheduler.h`, `src/scheduler/scheduler.c`, `src/scheduler/cswtch.s`, `include/kernel/schedqueue.h`, `src/scheduler/schedqueue.c`
@@ -105,6 +135,10 @@ flowchart, including all contributing files and the public API endpoints
 | `void cswtch(struct Context *prev, struct Context *next, uint64 satp)` | Assembly context switch: saves `ra`, `sp`, `sstatus` and `s0..s11`, loads the next context, installs `satp`, and runs `sfence.vma`. |
 | `syscall scheduler_add(pid id)` | Inserts a process into the scheduler's ready queue according to its priority. Equal priorities are FIFO. |
 | `syscall scheduler_remove(pid id)` | Removes a process from the scheduler's ready queue by pid. |
+| `void sched_queue_init(void)` | Initializes the ready queue's head and tail sentinels and enqueues the null process (pid 0) at priority `INT32_MIN + 1`. |
+| `status_code sched_queue_enqueue(pid id, int32 priority)` | Inserts `id` ordered by priority (used by `scheduler_add`). |
+| `status_code sched_queue_dequeue(pid *id)` | Removes the highest-priority process and writes its pid to `id`. |
+| `status_code sched_queue_remove(pid id)` | Removes `id` from the ready queue (used by `scheduler_remove`). |
 | `bool sched_queue_includes(pid id)` | Returns whether a process is in the ready queue. |
 
 ## Semaphore Manager
@@ -112,6 +146,7 @@ flowchart, including all contributing files and the public API endpoints
 
 | Endpoint | Description |
 | :--- | :--- |
+| `void semaphore_init(void)` | Marks all `N_SEM` semaphores as free. |
 | `syscall sem_create(int32 count, sid *id)` | Allocates an unused semaphore initialized with `count` and returns its descriptor ID. |
 | `syscall sem_wait(sid id)` | Decrements the semaphore count; if it goes negative, places the calling process into the semaphore wait lobby and yields the CPU. |
 | `syscall sem_release(sid id)` | Increments the semaphore count; if processes are waiting, dequeues the next process from the lobby and resumes it. |
@@ -124,6 +159,7 @@ flowchart, including all contributing files and the public API endpoints
 | Endpoint | Description |
 | :--- | :--- |
 | `void clock_init(void)` | Arms the first timer interrupt (`stimecmp`). |
+| `void delta_init(void)` | Initializes the delta list head (`g_delta`). |
 | `status_code delta_tick(void)` | Called from the clock handler: decrements the head of the delta list and resumes every process whose delay reached zero. |
 | `syscall sleep(uint64 ms)` | Suspends the calling process for `ms` milliseconds by inserting it into the delta list and calling `yield()`. `sleep(0)` just yields. |
 | `syscall unsleep(pid id)` | Cancels a sleeping process's timer early, removing it from the delta list and calling `resume()`. |

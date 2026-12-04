@@ -86,16 +86,19 @@ flowchart TD
     end
 
     subgraph KProcs ["Kernel Processes (S-mode)"]
+        KENTRY["__kentry (boot, null process)"]
         KMAIN["kmain"]
         HUNTER["hunter (zombie reaper)"]
     end
 
     subgraph User ["User Space (U-mode)"]
-        TRAP["Trap path (usertrap, userret)"]
         TASKS["User Processes (init, ...)"]
+        ULIB["User Library (riostd: syscall stub)"]
+        TRAP["Trap path (usertrap, userret)"]
     end
 
     %% Boot
+    KENTRY -->|"*_init, create, resume (kmain)"| PROC
     KMAIN -->|"create, resume (hunter, init)"| PROC
 
     %% Preemption & Scheduling
@@ -138,12 +141,17 @@ flowchart TD
     PROC -->|"sleep_abort"| TIMED
 
     %% User traps & syscalls
-    TASKS -.->|"ecall, page fault, timer"| TRAP
+    TASKS -->|"exit, create, write, ..."| ULIB
+    ULIB -.->|"ecall (a0 = syscall number)"| TRAP
+    TASKS -.->|"page fault, timer"| TRAP
     TRAP -->|"handler_user_trap"| INT
-    INT -->|"sys_exit: kill"| PROC
+    INT -->|"SYS_EXIT/CREATE/RESUME/KILL/GETPID"| PROC
+    INT -->|"SYS_NEWSEM/SEMWAIT/SEMRELEASE/SEMFREE"| SEM
+    INT -->|"SYS_SLEEP"| TIMED
+    INT -->|"user pointers: pte_walk"| VM
     INT -->|"prepare_return"| TRAP
 
     %% Kernel I/O
-    INT -->|"kprintf, kputs"| CONSOLE
+    INT -->|"kprintf, kputs, SYS_WRITE: kprint"| CONSOLE
     CONSOLE -->|"kputc"| HW_UART
 ```
