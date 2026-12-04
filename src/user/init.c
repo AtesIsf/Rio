@@ -7,6 +7,9 @@
  */
 
 process init(void) {
+    write("----------------\n");
+    write(" Welcome to RIO \n");
+    write("----------------\n");
     return OK;
 }
 
