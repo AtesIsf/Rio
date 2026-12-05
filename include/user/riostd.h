@@ -74,6 +74,7 @@ enum SyscallCode : uint64 {
     // memory TODO: I'm thinking of something like sbrk()
     SYS_GETPAGES,
     SYS_FREEPAGES,
+    SYS_MEMUSAGE,
 
     SYS_NCODES,
 };

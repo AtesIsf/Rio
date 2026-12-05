@@ -11,6 +11,8 @@ static byte *pages_start; // where the pages start from
 // the first page after all the metadata pages end
 byte *usable_pages_start;
 
+static uint64 n_used_pages;
+
 /* static inline bitmap helper functions */
 
 static inline void set_page_allocated(uint64 page_index) {
@@ -72,6 +74,7 @@ void mem_init() {
         panic("mem_init: bytes + pages_start overflows");
     }
 
+    n_used_pages = pages_needed;
     usable_pages_start = (byte *) bytes;
 }
 
@@ -115,6 +118,7 @@ byte *kalloc(int32 n) {
         }
     }
 
+    n_used_pages = result == OK ? n_used_pages + n : n_used_pages;
     interrupt_restore(mask);
     return result;
 }
@@ -150,7 +154,16 @@ syscall kfree(byte *base, int32 n) {
         clear_page_allocated(i);
     }
 
+    n_used_pages -= n;
     interrupt_restore(mask);
     return OK;
+}
+
+/**
+ * Returns the number of pages currently in use
+ */
+
+uint64 used_page_count() {
+    return n_used_pages;
 }
 

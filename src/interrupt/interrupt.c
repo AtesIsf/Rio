@@ -245,6 +245,9 @@ status_code handler_syscall() {
         case SYS_FREEPAGES:
             result = ERR;
             break;
+        case SYS_MEMUSAGE:
+            result = used_page_count();
+            break;
 
         default:
             result = ERR;
