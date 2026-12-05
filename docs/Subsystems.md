@@ -12,6 +12,7 @@ flowchart, including all contributing files and the public API endpoints
 - [Process Manager](#process-manager)
 - [Interrupt Manager](#interrupt-manager)
 - [User Space](#user-space)
+- [Shell](#shell)
 - [CPU Scheduler](#cpu-scheduler)
 - [Semaphore Manager](#semaphore-manager)
 - [Timed Event Manager](#timed-event-manager)
@@ -24,8 +25,8 @@ flowchart, including all contributing files and the public API endpoints
 
 | Endpoint | Description |
 | :--- | :--- |
-| `void __kentry(void)` | S-mode entry point reached from `boot.s`. Initializes memory, interrupts, paging, the process table, lobbies, semaphores, the delta list, the ready queue and the clock, enables `sstatus.SIE`, creates and resumes `kmain` (priority 64), then spins forever as the null process (pid 0). |
-| `process kmain(void)` | Main kernel process, created by the boot sequence (priority 64, kernel thread). Creates and resumes `hunter` (priority `INT32_MAX`), then the user-space `init` (priority 64), and returns. |
+| `void __kentry(void)` | S-mode entry point reached from `boot.s`. Initializes memory, interrupts, paging, the process table, lobbies, semaphores, the delta list, the ready queue, the clock and the UART buffers (`uart_init`), enables `sstatus.SIE`, creates and resumes `kmain` (priority 64), then spins forever as the null process (pid 0). |
+| `process kmain(void)` | Main kernel process, created by the boot sequence (priority 64, kernel thread). Creates and resumes `hunter` (priority `INT32_MAX`), the console daemons `uart_reader` and `uart_writer` (priority 64), then the user-space `init` (priority 64), and returns. |
 | `process hunter(void)` | Reaper daemon. Creates `hunter_sem` (count 0), then waits on it. Each time it wakes, it scans pids `1..N_PROCS-1` and frees every `PROC_ZOMBIE`: stack, heap, kernel stack, user image, trap frame and private page tables. The slot then becomes `PROC_EMPTY`. Never returns. |
 | `extern sid hunter_sem` | Semaphore that `kill` releases to wake `hunter`. |
 | `void panic(const char *msg)` | Prints `msg`, disables interrupts and halts. Never returns. |
@@ -79,12 +80,13 @@ flowchart, including all contributing files and the public API endpoints
 | `status_code handler_clock(void)` | Re-arms `stimecmp`, advances the delta list, and yields every `QUANTUM` ticks. |
 | `status_code handler_page_fault(void)` | Kills the current process for a U-mode fault; panics for an S-mode fault. |
 | `status_code handler_syscall(void)` | Advances the user `sepc` past `ecall`, dispatches on the syscall number in `a0`, and writes the result back to `a0` (see [User Space](#user-space)). |
+| `void handle_syslistprocs(void)` | Kernel side of `SYS_LISTPROCS`. Prints the pid and name of every process that is not `PROC_EMPTY`. |
 | `pid handle_syscreate(struct TrapFrame *frame)` | Kernel side of `SYS_CREATE`. Checks that `fn`, `name` and each argument lie in user-readable pages (`PTE_V\|PTE_R\|PTE_U`), copies up to 16 arguments in through their physical addresses, and calls `create` with `user_space = true`. Returns the new pid or `ERR`. |
 | `intmask interrupt_save(void)` | Atomically disables supervisor interrupts (`sstatus.SIE`) and returns the previous interrupt mask (enters a critical section). |
 | `void interrupt_restore(intmask mask)` | Restores supervisor interrupts to the given mask state (exits a critical section). |
 
 ## User Space
-**Files:** `src/memory/usertrap.s`, `src/interrupt/interrupt.c`, `src/user/userexit.s`, `include/user/init.h`, `src/user/init.c`, `include/user/riostd.h`, `src/user/lib/syscall.s`, `src/user/lib/stdproc.c`, `src/user/lib/stdsem.c`, `src/user/lib/stdtimed.c`, `src/user/lib/stdcon.c`, `src/user/lib/stdmem.c`
+**Files:** `src/memory/usertrap.s`, `src/interrupt/interrupt.c`, `src/user/userexit.s`, `include/user/init.h`, `src/user/init.c`, `include/user/riostd.h`, `src/user/lib/syscall.s`, `src/user/lib/stdproc.c`, `src/user/lib/stdsem.c`, `src/user/lib/stdtimed.c`, `src/user/lib/stdcon.c`, `src/user/lib/stdmem.c`, `src/user/lib/stdstr.c`
 
 User code (`src/user/`) is linked at `0xC000_0000` and has its own
 symbol namespace: the Makefile links it into one object and keeps only
@@ -98,7 +100,7 @@ clash.
 | `void handler_user_trap(void)` | Points `stvec` at `dispatch_interrupt`, handles the trap via `handle_interrupt`, then calls `prepare_return`. |
 | `void prepare_return(void)` | Before returning to U-mode: disables interrupts, sets `stvec = usertrap`, fills the trap frame's `kernel_sp` and `kernel_trap`, sets `sepc`, and sets `sstatus` (`SPP = 0`, `SPIE = 1`). |
 | `void user_proc_exit(void)` | User-mode return address of every user process (`.utext`): puts `SYS_EXIT` in `a0` and runs `ecall`. |
-| `process init(void)` | First user-space process, started by `kmain`. Prints the welcome banner with `write()`. |
+| `process init(void)` | First user-space process, started by `kmain`. Creates and resumes `rio_shell` (priority 64), then loops forever: when the shell's slot becomes `PROC_EMPTY` (after `exit`), it starts a new shell. Polls with `yield()`. Never returns. |
 | `uint64 syscall(enum SyscallCode code, uint64 args[7])` | Assembly user stub: loads `args[0..6]` into `a1..a7` (the code is already in `a0`), runs `ecall` and returns `a0`. The array must always hold 7 elements. |
 
 ### Syscall ABI
@@ -115,16 +117,57 @@ Every wrapper below lives in `src/user/lib/` and calls `syscall()`.
 | `SYS_RESUME` | 2 | `status_code resume(pid id)` | `resume(a1)`. |
 | `SYS_KILL` | 3 | `status_code kill(pid id)` | `ERR` if `a1 >= N_PROCS`, otherwise `kill(a1)`. |
 | `SYS_GETPID` | 4 | `pid get_pid()` | Returns `curr_pid`. |
-| `SYS_NEWSEM` | 5 | `sid new_semaphore(int32 count)` | `sem_create(a1)` with `a1` as the starting count. Returns the new sid or `ERR`. |
-| `SYS_SEMWAIT` | 6 | `status_code semaphore_wait(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_wait(a1)`. |
-| `SYS_SEMRELEASE` | 7 | `status_code semaphore_release(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_release(a1)`. |
-| `SYS_SEMFREE` | 8 | `status_code free_semaphore(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_free(a1)`. |
-| `SYS_SLEEP` | 9 | `status_code sleep(uint64 ms)` | `sleep(a1)`. |
-| `SYS_WRITE` | 10 | `status_code write(const char *str)` | Translates `a1` through the caller's page table (requires `PTE_V\|PTE_R\|PTE_U`) and prints it with `kprint`. The string must not cross a page boundary. |
-| `SYS_READ` | 11 | `status_code read(byte *buf, uint64 len)` | Not implemented: returns `ERR`. |
-| `SYS_GETPAGES` | 12 | `byte *get_pages(uint64 n_pages)` | Not implemented: returns `ERR`. |
-| `SYS_FREEPAGES` | 13 | `status_code free_pages(uint64 n_pages)` | Not implemented: returns `ERR`. |
-| unknown | ≥ 14 | — | Returns `ERR`. |
+| `SYS_LISTPROCS` | 5 | `status_code proclist()` | `handle_syslistprocs`: prints every live process. |
+| `SYS_SHUTDOWN` | 6 | `status_code shutdown(status_code code)` | Writes `FINISH_PASS` to the QEMU finisher (`0x100000`) if `a1 == OK`, otherwise `FINISH_FAIL`. QEMU exits. |
+| `SYS_GETPROCSTATE` | 7 | `uint8 procstate(pid proc)` | Returns the `enum ProcState` of pid `a1`. |
+| `SYS_YIELD` | 8 | `status_code yield()` | `yield()`. |
+| `SYS_NEWSEM` | 9 | `sid new_semaphore(int32 count)` | `sem_create(a1)` with `a1` as the starting count. Returns the new sid or `ERR`. |
+| `SYS_SEMWAIT` | 10 | `status_code semaphore_wait(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_wait(a1)`. |
+| `SYS_SEMRELEASE` | 11 | `status_code semaphore_release(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_release(a1)`. |
+| `SYS_SEMFREE` | 12 | `status_code free_semaphore(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_free(a1)`. |
+| `SYS_SLEEP` | 13 | `status_code sleep(uint64 ms)` | `sleep(a1)`. |
+| `SYS_WRITE` | 14 | `status_code write(const char *str)` | Translates `a1` through the caller's page table (requires `PTE_V\|PTE_R\|PTE_U`) and prints it with `kprint`. The string must not cross a page boundary. |
+| `SYS_READ` | 15 | `status_code read(byte *buf, uint64 len)` | Translates `a1` like `SYS_WRITE` and fills it with `kread`, reading at most `a2` characters. Stops at Enter (`\r` or `\n`) and replaces it with `\0`. The buffer must not cross a page boundary. |
+| `SYS_GETPAGES` | 16 | `byte *get_pages(uint64 n_pages)` | Not implemented: returns `ERR`. |
+| `SYS_FREEPAGES` | 17 | `status_code free_pages(uint64 n_pages)` | Not implemented: returns `ERR`. |
+| unknown | ≥ 18 | — | Returns `ERR`. |
+
+### User Library Helpers
+
+Plain functions in `src/user/lib/` that make no syscall.
+
+| Endpoint | Description |
+| :--- | :--- |
+| `status_code memcpy(byte *dest, byte *src, uint64 len)` | Copies `len` bytes. Returns `ERR` if either pointer is `nullptr`. |
+| `status_code memset(byte *dest, byte val, uint64 len)` | Sets `len` bytes to `val`. Returns `ERR` if `dest` is `nullptr`. |
+| `int32 strncmp(const char *s1, const char *s2, int32 n)` | Compares at most `n` characters, like the C standard function. |
+| `uint64 strlen(const char *str)` | Returns the length of `str`. |
+| `int32 atoi(const char *str)` | Parses leading decimal digits and stops at the first non-digit. Returns 0 if there are none. |
+
+## Shell
+**Files:** `include/user/shell.h`, `src/user/shell.c`
+
+A U-mode process started (and restarted) by `init`. It prints a
+turquoise welcome banner, then loops: prints `>>> `, reads a line with
+`read()`, and runs the matching command from the `cmds` function
+pointer table.
+
+| Endpoint | Description |
+| :--- | :--- |
+| `process rio_shell(void)` | The shell loop. Never returns on its own; `exit` ends it. |
+| `uint32 decode_cmd(const byte *buf)` | Returns the `cmds` index of the command that `buf` starts with, or 0 (no command) if none matches. |
+
+| Command | Handler | Behaviour |
+| :--- | :--- | :--- |
+| `?` | `cmd_help` | Lists the commands. |
+| `exit` | `cmd_exit` | Exits the shell; `init` starts a new one. |
+| `shutdown` | `cmd_shutdown` | `shutdown(OK)`: QEMU exits. |
+| `proclist` | `cmd_proclist` | `proclist()`. |
+| `getpid` | `cmd_getpid` | Not implemented: prints a notice. |
+| `sleep <ms>` | `cmd_sleep` | `sleep(ms)`. |
+| `clear` | `cmd_clear` | Sends `ESC[2J ESC[H`: clears the screen and moves the cursor to the top-left. |
+| `echo <msg>` | `cmd_echo` | Prints `<msg>`. |
+| `rfetch` | `cmd_rfetch` | Prints a system info fetch with the bird logo. All values are hardcoded. |
 
 ## CPU Scheduler
 **Files:** `include/kernel/scheduler.h`, `src/scheduler/scheduler.c`, `src/scheduler/cswtch.s`, `include/kernel/schedqueue.h`, `src/scheduler/schedqueue.c`
@@ -189,12 +232,34 @@ list. All calls must run with interrupts disabled.
 | `status_code kmemset(byte *dest, byte val, uint64 len)` | Sets `len` bytes at `dest` to `val`. Returns `ERR` if `dest` is `nullptr`. |
 
 ## Console Driver
-**Files:** `include/kernel/kprint.h`, `src/console/kprint.c`
+**Files:** `include/kernel/kprint.h`, `src/console/kprint.c`, `include/kernel/kread.h`, `src/console/kread.c`, `include/kernel/uartdriver.h`, `src/console/uartdriver.c`, `include/kernel/hardwaredef.h`
+
+Console I/O goes through two 512-byte ring buffers, one per direction.
+Each buffer is a bounded producer/consumer queue with two counting
+semaphores: `*_prod` counts free slots (starts at 512) and `*_cons`
+counts filled slots (starts at 0). The UART is polled (LSR bits DR and
+THRE); its interrupt is not used yet.
+
+```
+kputc --uart_sendchar--> write_buf --> uart_writer --> THR
+kgetc <--uart_readchar-- read_buf  <-- uart_reader <-- RBR
+```
+
+While `uart_ready` is false, `kputc` and `kgetc` access the UART
+directly instead.
 
 | Endpoint | Description |
 | :--- | :--- |
-| `status_code kputc(char c)` | Transmits a single character to the 16550 UART serial transmitter register (`UART_ADDR`). |
-| `status_code kprint(const char *str)` | Transmits a null-terminated string to UART by repeatedly calling `kputc`. |
-| `status_code kputs(const char *str)` | Transmits a null-terminated string followed by a newline (`\n`) to UART. |
-| `void kprintf(const char *format, ...)` | Kernel formatted printing function supporting `%d`, `%i`, `%u`, `%x`, `%p`, `%c`, and `%s`. |
-| `void kvprintf(const char *format, va_list arg)` | Core variadic formatted string emitter writing directly to UART. |
+| `status_code uart_init(void)` | Creates the four buffer semaphores, resets both rings and sets `uart_ready`. Called by `__kentry`. Returns `ERR` if a semaphore cannot be created. |
+| `extern bool uart_ready` | Whether `kputc` and `kgetc` use the buffers. |
+| `process uart_writer(void)` | Kernel daemon. Waits on `write_cons`, takes the next byte, polls LSR until THRE is set, writes it to THR, and releases `write_prod`. Never returns. |
+| `process uart_reader(void)` | Kernel daemon. Polls LSR until DR is set (calling `yield()` meanwhile), reads RBR, waits on `read_prod`, stores the byte, echoes it (Enter as `\n`), and releases `read_cons`. Never returns. |
+| `status_code uart_sendchar(char c)` | Producer for `write_buf`. Blocks on `write_prod` while the buffer is full. |
+| `char uart_readchar(void)` | Consumer for `read_buf`. Blocks on `read_cons` until a byte arrives. |
+| `status_code kputc(char c)` | `uart_sendchar(c)` if `uart_ready`, otherwise writes `c` straight to THR. |
+| `status_code kprint(const char *str)` | Prints a null-terminated string with `kputc`. |
+| `status_code kputs(const char *str)` | Prints a null-terminated string followed by a newline (`\n`). |
+| `void kprintf(const char *format, ...)` | Kernel formatted printing function supporting `%d`, `%i`, `%u`, `%o`, `%x`, `%p`, `%c`, and `%s`. |
+| `void kvprintf(const char *format, va_list arg)` | Core of `kprintf`; emits every character with `kputc`. |
+| `char kgetc(void)` | `uart_readchar()` if `uart_ready`, otherwise reads RBR directly. |
+| `status_code kread(byte *buf, uint64 len)` | Reads characters with `kgetc` until Enter or `len` characters. Enter (`\r` or `\n`) is replaced with `\0`. Returns `ERR` for `nullptr`. |

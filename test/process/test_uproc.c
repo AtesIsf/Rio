@@ -122,6 +122,8 @@ void test_uproc(void) {
 // only pid 0 ready, sleeping dispatches it (first time since boot); a bad
 // satp faults forever there, so init.c runs this last
 void test_null_proc(void) {
+    // always READY at priority 64, so pid 0 is never alone in the queue
+    kill(g_reader);
     bool alone = g_sched_queue[SCHED_QUEUE_HEAD].next == 0
               && g_sched_queue[0].next == SCHED_QUEUE_TAIL;
     uint64 sp0 = g_process_table[0].ctx.sp;

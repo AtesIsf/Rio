@@ -51,6 +51,8 @@ status_code handler_syscall();
 
 pid handle_syscreate(struct TrapFrame *frame);
 
+void handle_syslistprocs();
+
 /* inline functions from here */
 
 /**

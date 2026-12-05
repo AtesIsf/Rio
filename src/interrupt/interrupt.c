@@ -164,6 +164,23 @@ status_code handler_syscall() {
         case SYS_GETPID:
             result = curr_pid;
             break;
+        case SYS_LISTPROCS:
+            handle_syslistprocs();
+            break;
+        case SYS_SHUTDOWN:
+            *FINISHER = frame->a1 == OK ? FINISH_PASS : FINISH_FAIL;
+            break;
+        case SYS_GETPROCSTATE:
+            pid id = frame->a1;
+            if (!validpid(id)) {
+                result = PROC_EMPTY;
+            } else {
+                result = g_process_table[id].state;
+            }
+            break;
+        case SYS_YIELD:
+            yield();
+            break;
 
         case SYS_NEWSEM:
             sid sem;
@@ -209,7 +226,17 @@ status_code handler_syscall() {
             }
             break;
         case SYS_READ:
-            result = ERR;
+            pte = pte_walk(g_process_table[curr_pid].page_table_root,
+                                    (byte *) frame->a1, false);
+            if (pte == nullptr
+                    || ((*pte & (PTE_V | PTE_R | PTE_U))
+                            != (PTE_V | PTE_R | PTE_U))) {
+                result = ERR;
+            } else {
+                byte *str = (byte *) PTE2PA((uint64) *pte);
+                str = (byte *) (((uint64) str) + (frame->a1 % PAGE_SIZE));
+                result = kread(str, frame->a2);
+            }
             break;
 
         case SYS_GETPAGES:
@@ -275,3 +302,16 @@ pid handle_syscreate(struct TrapFrame *frame) {
     return proc;
 }
 
+void handle_syslistprocs() {
+    kputs("\nList of Processes:\n");
+    kprint("\tPID 0: NULL\n");
+
+    for (uint64 i = 1; i < N_PROCS; i++) {
+        struct ProcessTableEntry *proc = &g_process_table[i];
+        if (proc->state == PROC_EMPTY) {
+            continue;
+        }
+        kprintf("\tPID %d: %s\n", i, proc->name);
+    }
+    kputs("");
+}

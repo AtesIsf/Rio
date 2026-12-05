@@ -8,9 +8,10 @@ bool reaped(pid p) {
         return false;
     }
     enum ProcState *st = &g_process_table[p].state;
+    // a same-priority printer costs ~1 yield per char (writer handoff)
     // yields let a signaled hunter (or a stuck p) run; bounded so a
     // reaping bug fails a CHECK instead of hanging the suite
-    for (int32 i = 0; i < 4 && *st != PROC_EMPTY; i++) {
+    for (int32 i = 0; i < 1024 && *st != PROC_EMPTY; i++) {
         yield();
     }
     bool ok = *st == PROC_EMPTY;
@@ -59,5 +60,5 @@ process init(void) {
     test_syscall_tail(); // last: may panic
 
     *FINISHER = g_fail ? FINISH_FAIL : FINISH_PASS;
-    return OK;
+    while (true);
 }

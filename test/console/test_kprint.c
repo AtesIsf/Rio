@@ -10,8 +10,13 @@ static constexpr uint8 LOOPBACK = 0x10;
 static constexpr uint8 DATA_READY = 0x01;
 static constexpr int32 FIFO_LEN = 16;
 
+static bool was_ready;
+
+// raw mode: the reader would steal looped-back bytes and echo them
 static intmask cap_begin(void) {
     intmask mask = interrupt_save();
+    was_ready = uart_ready;
+    uart_ready = false;
     UART(FCR) = FIFO_ON_RESET;
     UART(MCR) = LOOPBACK;
     return mask;
@@ -26,11 +31,23 @@ static bool cap_end(intmask mask, const char *want) {
     got[n] = '\0';
     UART(MCR) = 0;
     UART(FCR) = 0;
+    uart_ready = was_ready;
     interrupt_restore(mask);
 
     int32 i = 0;
     while (got[i] != '\0' && got[i] == want[i]) i++;
     return got[i] == want[i];
+}
+
+// no FCR write at the end: toggling FIFO enable flushes the RX FIFO
+bool uart_inject(const char *s) {
+    intmask m = cap_begin();
+    kprint(s);
+    bool landed = UART(LSR) & DATA_READY;
+    UART(MCR) = 0;
+    uart_ready = was_ready;
+    interrupt_restore(m);
+    return landed;
 }
 
 static bool loopback_works(void) {
@@ -44,6 +61,61 @@ static void null_and_empty(void) {
     ok &= kputs(nullptr) == ERR;
     ok &= kprint("") == OK;
     CHECK("kprint_null_and_empty", ok);
+    CHECK("kread_null_err", kread(nullptr, 0) == ERR);
+}
+
+static volatile int32 g_sent;
+
+static process flooder(void) {
+    for (g_sent = 0; g_sent < 513; g_sent++) {
+        kputc('.');
+    }
+    return OK;
+}
+
+// 512 slots, writer (prio 64) cannot drain under a prio-100 printer
+static void flood(void) {
+    kputs("  [EXPECTED] 513 dots from a priority-100 printer:");
+    pid p = create(flooder, false, 100, 1, 1, "flood", 0);
+    g_sent = 0;
+    bool ok = validpid(p);
+    if (ok) {
+        resume(p);
+    }
+    CHECK("uart_sendchar_blocks_when_full",
+          ok && g_sent == 512 && g_process_table[p].state == PROC_WAIT);
+    bool done = reaped(p);
+    kputs("");
+    CHECK("uart_sendchar_resumes_after_drain", done && g_sent == 513);
+}
+
+static void kread_enter_cr_lf(void) {
+    byte a[4], b[4];
+    kmemset(a, 'S', 4);
+    kmemset(b, 'S', 4);
+    intmask m = cap_begin();
+    kprint("a\rb\nc");
+    status_code r1 = kread(a, 4);
+    status_code r2 = kread(b, 4);
+    bool rest = cap_end(m, "c");
+
+    CHECK("kread_enter_cr_lf", rest && r1 == OK && r2 == OK
+          && a[0] == 'a' && a[1] == 0 && a[2] == 'S'
+          && b[0] == 'b' && b[1] == 0 && b[2] == 'S');
+}
+
+static void kread_len_bounds(void) {
+    byte b[4];
+    kmemset(b, 'S', 4);
+    intmask m = cap_begin();
+    kprint("abc");
+    kread(b, 0);
+    bool untouched = b[0] == 'S';
+    kread(b, 2);
+    bool rest = cap_end(m, "c");
+
+    CHECK("kread_len_bounds", rest && untouched
+          && b[0] == 'a' && b[1] == 'b' && b[2] == 'S');
 }
 
 static void formats(void) {
@@ -85,10 +157,13 @@ static void p_64bit(void) {
 
 void test_kprint(void) {
     null_and_empty();
+    flood();
     if (!loopback_works()) {
         kputs("  [SKIP] console format: no UART loopback");
         return;
     }
     formats();
+    kread_enter_cr_lf();
+    kread_len_bounds();
     p_64bit();
 }

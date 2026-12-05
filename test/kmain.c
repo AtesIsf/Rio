@@ -5,11 +5,16 @@
 // a kernel thread (user_space = false) instead of in U-mode.
 
 pid g_hunter = -1;
+pid g_reader = -1;
 
 process kmain(void) {
     // hunter process -- handles zombies
     g_hunter = create(hunter, false, INT32_MAX, 1, 1, "hunter", 0);
     resume(g_hunter);
+
+    g_reader = create(uart_reader, false, 64, 1, 1, "uart_reader", 0);
+    resume(g_reader);
+    resume(create(uart_writer, false, 64, 1, 1, "uart_writer", 0));
 
     resume(create(init, false, 64, 1, 1, "init", 0));
 

@@ -1,0 +1,13 @@
+<!-- bird by Linda Ball, https://www.asciiart.eu/animals/birds-land -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"
+     width="100" height="100">
+  <text font-family="monospace" font-size="15" font-weight="bold"
+        fill="#00d7d7" xml:space="preserve">
+    <tspan x="2" y="15">   \\</tspan>
+    <tspan x="2" y="31">   (o&gt;</tspan>
+    <tspan x="2" y="47">   //\</tspan>
+    <tspan x="2" y="63">___V_/_____</tspan>
+    <tspan x="2" y="79">   ||</tspan>
+    <tspan x="2" y="95">   ||</tspan>
+  </text>
+</svg>

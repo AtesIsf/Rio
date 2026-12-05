@@ -21,6 +21,7 @@ void __kentry(void) {
     delta_init();
     sched_queue_init();
     clock_init();
+    uart_init();
 
     // enable interrupts (moved here from interrupts_init())
     write_sstatus(SSTATUS_SIE);

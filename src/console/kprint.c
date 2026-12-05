@@ -9,7 +9,7 @@
 #include <rio.h>
 
 // The 16550A UART serial port lives here (for printing text).
-static unsigned char *uart = UART_ADDR; 
+static volatile unsigned char *uart = UART_ADDR; 
 
 static inline char to_hex(int8 digit) {
     if (digit < 10) return '0' + digit;
@@ -26,7 +26,11 @@ static inline char to_hex(int8 digit) {
  */
 
 status_code kputc(char c) {
-    *uart = c;
+    if (uart_ready) {
+        uart_sendchar(c);
+    } else {
+        *uart = c;
+    }
     return OK;
 }
 

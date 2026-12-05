@@ -52,3 +52,27 @@ pid get_pid() {
     uint64 args[7];
     return syscall(SYS_GETPID, args);
 }
+
+status_code proclist() {
+    uint64 args[7];
+    return syscall(SYS_LISTPROCS, args);
+}
+
+status_code shutdown(status_code code) {
+    uint64 args[7];
+    args[0] = code;
+    return syscall(SYS_SHUTDOWN, args);
+}
+
+// this is basically enum ProcState
+uint8 procstate(pid proc) {
+    uint64 args[7];
+    args[0] = proc;
+    return syscall(SYS_GETPROCSTATE, args);
+}
+
+status_code yield() {
+    uint64 args[7];
+    return syscall(SYS_YIELD, args);
+}
+

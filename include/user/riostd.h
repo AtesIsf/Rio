@@ -53,16 +53,24 @@ enum SyscallCode : uint64 {
     SYS_RESUME,
     SYS_KILL,
     SYS_GETPID,
+    SYS_LISTPROCS,
+    SYS_SHUTDOWN,
+    SYS_GETPROCSTATE,
+    SYS_YIELD,
+
     // semaphore
     SYS_NEWSEM,
     SYS_SEMWAIT,
     SYS_SEMRELEASE,
     SYS_SEMFREE,
+
     // timed events
     SYS_SLEEP,
+
     // IO
     SYS_WRITE,
     SYS_READ, // TODO: console driver
+
     // memory TODO: I'm thinking of something like sbrk()
     SYS_GETPAGES,
     SYS_FREEPAGES,
@@ -91,6 +99,10 @@ pid create(void *fn, int32 priority, uint32 n_stack_pages,
 status_code resume(pid id);
 status_code kill(pid id);
 pid get_pid();
+status_code proclist();
+status_code shutdown(status_code code);
+uint8 procstate(pid proc);
+status_code yield();
 
 sid new_semaphore(int32 count);
 status_code semaphore_wait(sid sem);
@@ -104,5 +116,11 @@ status_code read(byte *buf, uint64 len);
 
 byte *get_pages(uint64 n_pages);
 status_code free_pages(uint64 n_pages);
+status_code memcpy(byte *dest, byte *src, uint64 len);
+status_code memset(byte *dest, byte val, uint64 len);
+
+int32 strncmp(const char *s1, const char *s2, int32 n);
+int32 atoi(const char *str);
+uint64 strlen(const char *str);
 
 #endif

@@ -3,6 +3,7 @@
 
 #include <kernel/process.h>
 
+[[noreturn]]
 process init();
 
 #endif

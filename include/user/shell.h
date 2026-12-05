@@ -3,10 +3,26 @@
 
 #include <user/riostd.h>
 
-#define SHELL_LINE (">>> ")
-
-#define RIO_GREETING ("~~~~~~~~~~~~~~~~\n Welcome to RIO \n~~~~~~~~~~~~~~~~\n")
-
 process rio_shell();
+
+uint32 decode_cmd(const byte *buf);
+
+status_code cmd_help(const byte *);
+
+status_code cmd_exit(const byte *);
+
+status_code cmd_proclist(const byte *);
+
+status_code cmd_getpid(const byte *);
+
+status_code cmd_sleep(const byte *);
+
+status_code cmd_clear(const byte *);
+
+status_code cmd_echo(const byte *);
+
+status_code cmd_shutdown(const byte *);
+
+status_code cmd_rfetch(const byte *);
 
 #endif
