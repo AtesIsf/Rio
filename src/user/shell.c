@@ -113,7 +113,7 @@ status_code cmd_proclist(const byte *) {
  */
 
 status_code cmd_getpid(const byte *) {
-    write("getpid: unimplemented\n");
+    printf("%d\n", get_pid());
     return OK;
 }
 
