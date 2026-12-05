@@ -25,4 +25,6 @@ status_code cmd_shutdown(const byte *);
 
 status_code cmd_fetch(const byte *);
 
+status_code cmd_kill(const byte *);
+
 #endif

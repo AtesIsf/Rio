@@ -16,6 +16,7 @@ static status_code (*cmds[])(const byte *) = {
     cmd_echo,
     cmd_shutdown,
     cmd_fetch,
+    cmd_kill,
 };
 
 process rio_shell() {
@@ -66,6 +67,7 @@ uint32 decode_cmd(const byte *buf) {
     if (strncmp((const char *) buf, "echo", 4) == 0) return 7;
     if (strncmp((const char *) buf, "shutdown", 8) == 0) return 8;
     if (strncmp((const char *) buf, "fetch", 5) == 0) return 9;
+    if (strncmp((const char *) buf, "kill", 4) == 0) return 10;
     
     return 0;
 }
@@ -81,6 +83,7 @@ status_code cmd_help(const byte *) {
     printf("\tshutdown:     Shuts RIO down\n");
     printf("\tproclist:     Lists active processes\n");
     printf("\tgetpid:       Prints the curr process id\n");
+    printf("\tkill <pid>:   Kills the given <pid>\n");
     printf("\tsleep <ms>:   Sleeps for <ms> milliseconds\n");
     printf("\tclear:        Clears the screen\n");
     printf("\techo <msg>:   Echoes the given text <msg>\n");
@@ -203,5 +206,16 @@ status_code cmd_fetch(const byte *) {
                            TURQUOISE, art[6], RESET, '%');
     printf("\n");
     return OK;
+}
+
+/**
+ * Kills procs -- also displays the rio security net's strength.
+ */
+
+status_code cmd_kill(const byte *buf) {
+    const char *str = (const char *) &buf[4];
+    uint64 args[7];
+    args[0] = atoi(str);
+    return syscall(SYS_KILL, args);
 }
 
