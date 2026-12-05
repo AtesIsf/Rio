@@ -74,7 +74,9 @@ void mem_init() {
         panic("mem_init: bytes + pages_start overflows");
     }
 
-    n_used_pages = pages_needed;
+    // the kernel image counts as used
+    n_used_pages = (pages_start - (byte *) KERNEL_BASE) / PAGE_SIZE
+                   + pages_needed;
     usable_pages_start = (byte *) bytes;
 }
 
