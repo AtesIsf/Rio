@@ -75,17 +75,20 @@ flowchart TD
     end
 
     subgraph Core ["Kernel Abstractions"]
-        direction TB
         MEM["Memory Manager"]
         VM["Virtual Memory Manager"]
-        PROC["Process Manager"]
         INT["Interrupt Manager"]
-        SCHED["CPU Scheduler"]
-        SEM["Semaphore Manager"]
-        TIMED["Timed Event Manager"]
         LOBBY["Lobby Queues"]
         KLIB["Kernel Library"]
         CONSOLE["Console Driver"]
+        subgraph CRIT ["Critical-section users"]
+            PROC["Process Manager"]
+            SCHED["CPU Scheduler"]
+            subgraph BLOCK ["Blocking primitives"]
+                SEM["Semaphore Manager"]
+                TIMED["Timed Event Manager"]
+            end
+        end
     end
 
     subgraph KProcs ["Kernel Processes (S-mode)"]
@@ -96,78 +99,61 @@ flowchart TD
     end
 
     subgraph User ["User Space (U-mode)"]
-        INIT["init"]
-        SHELL["rio_shell"]
-        TASKS["User Processes"]
+        subgraph TASKS ["User Processes"]
+            INIT["init"]
+            SHELL["rio_shell"]
+        end
         ULIB["User Library (riostd: syscall stub)"]
         TRAP["Trap path (usertrap, userret)"]
     end
 
-    %% Boot
-    KENTRY -->|"*_init, create, resume (kmain, restarts)"| PROC
+    %% Safety net: each layer restarts the one below it if it dies
+    KENTRY ==>|"keeps alive"| KMAIN
+    KMAIN ==>|"keeps alive"| HUNTER & UART_PROCS & INIT
+    INIT ==>|"keeps alive"| SHELL
+    KENTRY & KMAIN -->|"create, resume"| PROC
     KENTRY -->|"uart_init"| CONSOLE
-    KMAIN -->|"create, resume (hunter, uart_*, init, restarts)"| PROC
-    INIT -->|"create, resume, procstate (restarts)"| SHELL
-    INIT -.->|"is a"| TASKS
-    SHELL -.->|"is a"| TASKS
 
-    %% Preemption & Scheduling
-    HW_TIMER -.->|"Timer interrupt"| INT
-    INT -->|"yield"| SCHED
+    %% Preemption & scheduling
+    HW_TIMER -.->|"timer interrupt"| INT
+    INT -->|"yield, SYS_YIELD"| SCHED
     SCHED -->|"cswtch (satp)"| HW_MMU
-    SCHED -.->|"Context switch"| TASKS
+    SCHED -.->|"context switch"| TASKS
+    CRIT -->|"interrupt_save/restore"| INT
 
-    %% Concurrency & Critical Sections
-    SCHED -->|"interrupt_save, interrupt_restore"| INT
-    PROC -->|"interrupt_save, interrupt_restore"| INT
-    SEM -->|"interrupt_save, interrupt_restore"| INT
-    TIMED -->|"interrupt_save, interrupt_restore"| INT
-
-    %% Process & Memory Interactions
-    PROC -->|"kalloc"| MEM
+    %% Processes & memory
     PROC -->|"user_vm_init"| VM
     PROC -->|"scheduler_add, yield"| SCHED
-    VM -->|"kalloc, kfree"| MEM
+    PROC & VM & HUNTER -->|"kalloc/kfree"| MEM
     VM -->|"kmemcpy, kmemset"| KLIB
     VM -.->|"page tables"| HW_MMU
 
-    %% Process teardown
-    PROC -->|"kill: sem_release(hunter_sem)"| SEM
+    %% Teardown
+    PROC -->|"sem_abort, kill: sem_release(hunter_sem)"| SEM
+    PROC -->|"sleep_abort"| TIMED
     SEM -->|"wakes"| HUNTER
-    HUNTER -->|"kfree"| MEM
     HUNTER -->|"unmap_pages, free_page_table"| VM
 
-    %% Synchronization (Semaphores)
-    SEM -->|"lobby_*"| LOBBY
-    SEM -->|"resume"| PROC
-    SEM -->|"yield"| SCHED
-    PROC -->|"sem_abort"| SEM
-
-    %% Timed Events & Sleep
-    INT -->|"Clock interrupt (delta_tick)"| TIMED
-    TIMED -->|"lobby_*"| LOBBY
-    TIMED -->|"resume"| PROC
-    TIMED -->|"yield"| SCHED
-    PROC -->|"sleep_abort"| TIMED
+    %% Blocking (shared by SEM and TIMED)
+    BLOCK -->|"lobby_*"| LOBBY
+    BLOCK -->|"resume"| PROC
+    BLOCK -->|"yield"| SCHED
+    INT -->|"delta_tick, SYS_SLEEP"| TIMED
 
     %% User traps & syscalls
-    TASKS -->|"exit, create, read, write, ..."| ULIB
-    ULIB -.->|"ecall (a0 = syscall number)"| TRAP
+    TASKS -->|"exit, create, procstate, read, write, ..."| ULIB
+    ULIB -.->|"ecall (a0 = syscall no.)"| TRAP
     TASKS -.->|"page fault, timer"| TRAP
-    TRAP -->|"handler_user_trap"| INT
+    TRAP <-->|"handler_user_trap / prepare_return"| INT
     INT -->|"SYS_EXIT/CREATE/RESUME/KILL/GETPID/GETPROCSTATE"| PROC
-    INT -->|"SYS_YIELD"| SCHED
-    INT -->|"SYS_SHUTDOWN"| HW_FINISHER
-    INT -->|"SYS_NEWSEM/SEMWAIT/SEMRELEASE/SEMFREE"| SEM
-    INT -->|"SYS_SLEEP"| TIMED
+    INT -->|"SYS_*SEM*"| SEM
     INT -->|"user pointers: pte_walk"| VM
-    INT -->|"prepare_return"| TRAP
+    INT -->|"SYS_SHUTDOWN"| HW_FINISHER
 
-    %% Console I/O (buffered producer/consumer)
-    INT -->|"kprintf, SYS_LISTPROCS, SYS_WRITE: kprint, SYS_READ: kread"| CONSOLE
-    CONSOLE -->|"uart_sendchar, uart_readchar: sem_wait, sem_release"| SEM
+    %% Console I/O
+    INT -->|"kprintf, SYS_WRITE/READ/LISTPROCS"| CONSOLE
+    CONSOLE & UART_PROCS -->|"sem_wait, sem_release"| SEM
     UART_PROCS -->|"ring buffers"| CONSOLE
-    UART_PROCS -->|"sem_wait, sem_release"| SEM
     UART_PROCS -->|"poll LSR, read RBR, write THR"| HW_UART
     CONSOLE -.->|"kputc, kgetc before uart_ready"| HW_UART
 ```
