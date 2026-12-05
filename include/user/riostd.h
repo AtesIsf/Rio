@@ -121,5 +121,6 @@ status_code memset(byte *dest, byte val, uint64 len);
 
 int32 strncmp(const char *s1, const char *s2, int32 n);
 int32 atoi(const char *str);
+uint64 strlen(const char *str);
 
 #endif

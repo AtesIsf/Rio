@@ -235,7 +235,7 @@ status_code handler_syscall() {
             } else {
                 byte *str = (byte *) PTE2PA((uint64) *pte);
                 str = (byte *) (((uint64) str) + (frame->a1 % PAGE_SIZE));
-                result = kread(str, frame->a1);
+                result = kread(str, frame->a2);
             }
             break;
 
