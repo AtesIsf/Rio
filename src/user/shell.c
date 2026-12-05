@@ -11,7 +11,6 @@ process rio_shell() {
     while (!shell_exit) {
         write(SHELL_LINE);
         read(buf, 255);
-        write((const char *) buf);
     }
 
     return OK;

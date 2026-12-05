@@ -19,6 +19,10 @@ status_code kread(byte *buf, uint64 len) {
 
     for (uint64 i = 0; i < len; i++) {
         buf[i] = kgetc();
+        if (buf[i] == '\n' || buf[i] == '\r') {
+            buf[i + 1] = '\0';
+            break;
+        }
     }
 
     return OK;
