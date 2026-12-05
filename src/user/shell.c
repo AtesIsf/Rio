@@ -136,7 +136,7 @@ status_code cmd_sleep(const byte *buf) {
  */
 
 status_code cmd_clear(const byte *) {
-    write("\033[2J");
+    write("\033[2J\033[H");
     return OK;
 }
 
