@@ -24,12 +24,16 @@ static uint64 *udata(pid p) { // p's private copy of g_ufix_data
                        + ((byte *) g_ufix_data - &utext_start));
 }
 
+// U-mode entry published in slot s (static fns are not -G exported)
+static void *ufn(enum ufix_slot s) {
+    uint64 off = (byte *) &g_ufix_data[s] - &utext_start;
+    return (void *) *(uint64 *) (&utext_lma + off);
+}
+
 // suspended U-mode proc that will run syscall(code, a)
 static pid uproc(uint64 code, const uint64 a[7]) {
-    uint64 off = (byte *) &g_ufix_data[UFIX_FN_SYS] - &utext_start;
-    void *fn = (void *) *(uint64 *) (&utext_lma + off); // &ufix_sys
     int32 prio = g_process_table[curr_pid].priority;
-    pid p = create(fn, true, prio, 1, 1, "usys", 0);
+    pid p = create(ufn(UFIX_FN_SYS), true, prio, 1, 1, "usys", 0);
     if (validpid(p)) {
         uint64 *d = udata(p);
         d[UFIX_CODE] = code;
@@ -39,9 +43,8 @@ static pid uproc(uint64 code, const uint64 a[7]) {
     return p;
 }
 
-// syscall(code, a) from U-mode: p once it exited (else ERR), a0 in *r
-static pid usys(uint64 code, const uint64 a[7], uint64 *r) {
-    pid p = uproc(code, a);
+// run the suspended proc p: p once it exited (else ERR), a0 in *r
+static pid urun(pid p, uint64 *r) {
     *r = (uint64) ERR;
     if (!validpid(p)) {
         return ERR;
@@ -53,6 +56,11 @@ static pid usys(uint64 code, const uint64 a[7], uint64 *r) {
     // scrub and nothing kallocs before this read
     *r = d[UFIX_RET];
     return done ? p : ERR;
+}
+
+// syscall(code, a) from U-mode: p once it exited (else ERR), a0 in *r
+static pid usys(uint64 code, const uint64 a[7], uint64 *r) {
+    return urun(uproc(code, a), r);
 }
 
 // kill p and make sure the hunter reaped it
@@ -244,6 +252,30 @@ static void create_args_no_kernel_read(void) {
     CHECK("sys_create_args_no_kernel_read", validpid(p) && !leaked);
 }
 
+// a0 = used_page_count() at the ecall, the caller's own pages
+// included; reaping the caller hands all of them back
+static void memusage_is_used_pages(void) {
+    uint64 base = used_page_count(), r;
+    pid u = uproc(SYS_MEMUSAGE, none);
+    uint64 want = used_page_count();
+    pid p = urun(u, &r);
+
+    CHECK("sys_memusage_is_used_pages", validpid(p) && r == want);
+    CHECK("sys_memusage_reap_restores", validpid(p)
+          && used_page_count() == base);
+}
+
+// boot.s sets scounteren.TM; without it U-mode rdtime traps (panic)
+static void uptime_reads_time(void) {
+    int32 prio = g_process_table[curr_pid].priority;
+    uint64 t0 = read_time(), r;
+    pid p = urun(create(ufn(UFIX_FN_TIME), true, prio, 1, 1, "ut", 0),
+                 &r);
+
+    CHECK("user_uptime_reads_time",
+          validpid(p) && t0 <= r && r <= read_time());
+}
+
 void test_syscall(void) {
     getpid_returns_caller();
     bad_codes_return_err();
@@ -260,6 +292,8 @@ void test_syscall(void) {
     listprocs_returns_ok();
     create_enters_fn_and_keeps_name();
     create_args_no_kernel_read();
+    memusage_is_used_pages();
+    uptime_reads_time();
 }
 
 // +50 panic: the kernel must read a user-VA arg through the user's table

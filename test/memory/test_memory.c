@@ -102,6 +102,57 @@ static void text_end_aligned(void) {
           t <= (uint64) &kernel_end);
 }
 
+// kalloc/kfree move used_page_count() by exactly n; masked so no
+// other process allocates or frees between the reads
+static void used_pages_track_n(void) {
+    intmask mask = interrupt_save();
+    uint64 u0 = used_page_count();
+    byte *a = kalloc(3);
+    uint64 u1 = used_page_count();
+    status_code f = kfree(a, 3);
+    uint64 u2 = used_page_count();
+    interrupt_restore(mask);
+
+    CHECK("used_pages_kalloc_adds_n", a != nullptr && u1 == u0 + 3);
+    CHECK("used_pages_kfree_subtracts_n", f == OK && u2 == u0);
+}
+
+// rejected calls return before the count moves
+static void used_pages_rejects(void) {
+    intmask mask = interrupt_save();
+    byte *a = kalloc(2);
+    status_code tail = kfree(a + PAGE_SIZE, 1);
+    uint64 u0 = used_page_count();
+    bool fail = kalloc(0) == nullptr && kalloc(-1) == nullptr
+             && kalloc(RAM_SIZE / PAGE_SIZE + 1) == nullptr;
+    uint64 u1 = used_page_count();
+    status_code twice = kfree(a + PAGE_SIZE, 1); // double free
+    status_code both = kfree(a, 2); // second page already free
+    uint64 u2 = used_page_count();
+    status_code head = kfree(a, 1);
+    interrupt_restore(mask);
+
+    CHECK("used_pages_failed_kalloc_keeps", fail && u1 == u0);
+    CHECK("used_pages_rejected_kfree_keeps", a != nullptr && tail == OK
+          && twice == ERR && both == ERR && head == OK && u2 == u0);
+}
+
+// mem_init: the kernel image below META counts as used, plus one
+// page per set bit of the page bitmap at META
+static void used_pages_match_bitmap(void) {
+    const byte *bm = (const byte *) META;
+    uint64 set = 0;
+    intmask mask = interrupt_save();
+    for (uint64 i = 0; i < (RAM_END - META) / PAGE_SIZE; i++) {
+        set += (bm[i / 8] >> (i % 8)) & 1;
+    }
+    uint64 used = used_page_count();
+    interrupt_restore(mask);
+
+    CHECK("used_pages_image_plus_bitmap",
+          used == (META - KERNEL_BASE) / PAGE_SIZE + set);
+}
+
 void test_memory(void) {
     bad_args();
     alloc_aligned_disjoint();
@@ -111,4 +162,7 @@ void test_memory(void) {
     metadata_page();
     oversize();
     text_end_aligned();
+    used_pages_track_n();
+    used_pages_rejects();
+    used_pages_match_bitmap();
 }

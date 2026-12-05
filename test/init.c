@@ -45,7 +45,7 @@ process init(void) {
     test_kprint(); // may crash the kernel
     test_uvm();
     test_uproc(); // runs U-mode code: a defect here may panic
-    test_syscall(); // U-mode syscalls (no crash expected)
+    test_syscall(); // U-mode syscalls: no rdtime access (scounteren) panics
 
     kputs("\n============================");
     kputs("    TEST RESULT SUMMARY    ");

@@ -12,7 +12,7 @@ static constexpr int32 FIFO_LEN = 16;
 
 static bool was_ready;
 
-// raw mode: the reader would steal looped-back bytes and echo them
+// raw mode: the reader would steal looped-back bytes
 static intmask cap_begin(void) {
     intmask mask = interrupt_save();
     was_ready = uart_ready;
@@ -97,7 +97,9 @@ static void kread_enter_cr_lf(void) {
     kprint("a\rb\nc");
     status_code r1 = kread(a, 4);
     status_code r2 = kread(b, 4);
-    bool rest = cap_end(m, "c");
+    // kread echoes each char and '\n' per Enter; loopback queues the
+    // echoes behind the unread "c"
+    bool rest = cap_end(m, "ca\nb\n");
 
     CHECK("kread_enter_cr_lf", rest && r1 == OK && r2 == OK
           && a[0] == 'a' && a[1] == 0 && a[2] == 'S'
@@ -112,10 +114,25 @@ static void kread_len_bounds(void) {
     kread(b, 0);
     bool untouched = b[0] == 'S';
     kread(b, 2);
-    bool rest = cap_end(m, "c");
+    bool rest = cap_end(m, "cab");
 
     CHECK("kread_len_bounds", rest && untouched
           && b[0] == 'a' && b[1] == 'b' && b[2] == 'S');
+}
+
+// DEL at i == 0 is a no-op; DEL or ^H at i > 0 un-stores the last
+// char and echoes "\b \b" (a fall-through would store the backspace)
+static void kread_backspace(void) {
+    byte b[4];
+    kmemset(b, 'S', 4);
+    intmask m = cap_begin();
+    kprint("\177ab\177\b\bc\r");
+    status_code r = kread(b, 4);
+    bool echo = cap_end(m, "ab\b \b\b \bc\n");
+
+    CHECK("kread_backspace_edits_buf", r == OK && b[0] == 'c'
+          && b[1] == 0 && b[2] == 'S');
+    CHECK("kread_backspace_echo", echo);
 }
 
 static void formats(void) {
@@ -148,7 +165,6 @@ static void formats(void) {
     CHECK("kprintf_p_32bit", cap_end(m, "0x80001000"));
 }
 
-// %p stores 14 digits into char buf[7]: stack smash, may crash the kernel
 static void p_64bit(void) {
     intmask m = cap_begin();
     kprintf("%p", (uint64) 0x00ffffffffffffff);
@@ -165,5 +181,6 @@ void test_kprint(void) {
     formats();
     kread_enter_cr_lf();
     kread_len_bounds();
+    kread_backspace();
     p_64bit();
 }
