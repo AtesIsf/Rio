@@ -70,6 +70,7 @@ flowchart TD
         HW_TIMER["RISC-V Timer (stimecmp)"]
         HW_UART["16550 UART Serial"]
         HW_MMU["Sv39 MMU (satp)"]
+        HW_FINISHER["QEMU Finisher"]
     end
 
     subgraph Core ["Kernel Abstractions"]
@@ -90,17 +91,24 @@ flowchart TD
         KENTRY["__kentry (boot, null process)"]
         KMAIN["kmain"]
         HUNTER["hunter (zombie reaper)"]
+        UART_PROCS["uart_reader, uart_writer"]
     end
 
     subgraph User ["User Space (U-mode)"]
-        TASKS["User Processes (init, ...)"]
+        INIT["init"]
+        SHELL["rio_shell"]
+        TASKS["User Processes"]
         ULIB["User Library (riostd: syscall stub)"]
         TRAP["Trap path (usertrap, userret)"]
     end
 
     %% Boot
     KENTRY -->|"*_init, create, resume (kmain)"| PROC
-    KMAIN -->|"create, resume (hunter, init)"| PROC
+    KENTRY -->|"uart_init"| CONSOLE
+    KMAIN -->|"create, resume (hunter, uart_*, init)"| PROC
+    INIT -->|"create, resume, procstate (restarts)"| SHELL
+    INIT -.->|"is a"| TASKS
+    SHELL -.->|"is a"| TASKS
 
     %% Preemption & Scheduling
     HW_TIMER -.->|"Timer interrupt"| INT
@@ -142,19 +150,25 @@ flowchart TD
     PROC -->|"sleep_abort"| TIMED
 
     %% User traps & syscalls
-    TASKS -->|"exit, create, write, ..."| ULIB
+    TASKS -->|"exit, create, read, write, ..."| ULIB
     ULIB -.->|"ecall (a0 = syscall number)"| TRAP
     TASKS -.->|"page fault, timer"| TRAP
     TRAP -->|"handler_user_trap"| INT
-    INT -->|"SYS_EXIT/CREATE/RESUME/KILL/GETPID"| PROC
+    INT -->|"SYS_EXIT/CREATE/RESUME/KILL/GETPID/GETPROCSTATE"| PROC
+    INT -->|"SYS_YIELD"| SCHED
+    INT -->|"SYS_SHUTDOWN"| HW_FINISHER
     INT -->|"SYS_NEWSEM/SEMWAIT/SEMRELEASE/SEMFREE"| SEM
     INT -->|"SYS_SLEEP"| TIMED
     INT -->|"user pointers: pte_walk"| VM
     INT -->|"prepare_return"| TRAP
 
-    %% Kernel I/O
-    INT -->|"kprintf, kputs, SYS_WRITE: kprint"| CONSOLE
-    CONSOLE -->|"kputc"| HW_UART
+    %% Console I/O (buffered producer/consumer)
+    INT -->|"kprintf, SYS_LISTPROCS, SYS_WRITE: kprint, SYS_READ: kread"| CONSOLE
+    CONSOLE -->|"uart_sendchar, uart_readchar: sem_wait, sem_release"| SEM
+    UART_PROCS -->|"ring buffers"| CONSOLE
+    UART_PROCS -->|"sem_wait, sem_release"| SEM
+    UART_PROCS -->|"poll LSR, read RBR, write THR"| HW_UART
+    CONSOLE -.->|"kputc, kgetc before uart_ready"| HW_UART
 ```
 
 ## Credits
