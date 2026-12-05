@@ -57,6 +57,7 @@ bss_clear:
     # allow s-mode (and u-mode) to read the timer
     li t0, 2
     csrs mcounteren, t0
+    csrs scounteren, t0
 
     /* set mstatus.MPP to S-mode */
     csrr t0, mstatus

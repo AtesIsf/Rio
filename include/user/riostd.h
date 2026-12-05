@@ -111,6 +111,7 @@ status_code semaphore_release(sid sem);
 status_code free_semaphore(sid sem);
 
 status_code sleep(uint64 ms);
+uint64 uptime();
 
 status_code write(const char *str);
 status_code read(byte *buf, uint64 len);
@@ -118,6 +119,7 @@ void printf(const char *format, ...);
 
 byte *get_pages(uint64 n_pages);
 status_code free_pages(uint64 n_pages);
+uint64 mem_usage();
 status_code memcpy(byte *dest, byte *src, uint64 len);
 status_code memset(byte *dest, byte val, uint64 len);
 

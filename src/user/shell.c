@@ -15,24 +15,24 @@ static status_code (*cmds[])(const byte *) = {
     cmd_clear,
     cmd_echo,
     cmd_shutdown,
-    cmd_rfetch,
+    cmd_fetch,
 };
 
 process rio_shell() {
-    write("\n");
-    write(TURQUOISE);
-    write("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-    write("         Welcome to RIO         \n");
-    write("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-    write(RESET);
-    write(" ++ type \"?\" for help         \n\n");
+    printf("\n");
+    printf("%s", TURQUOISE);
+    printf("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+    printf("         Welcome to RIO         \n");
+    printf("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+    printf("%s", RESET);
+    printf(" ++ type \"?\" for help         \n\n");
 
     bool shell_exit = false;
     byte buf[256];
     buf[255] = '\0';
 
     while (!shell_exit) {
-        write(">>> ");
+        printf(">>> ");
         read(buf, 255);
         
         status_code (*cmd)(const byte *) = cmds[decode_cmd(buf)];
@@ -65,7 +65,7 @@ uint32 decode_cmd(const byte *buf) {
     if (strncmp((const char *) buf, "clear", 5) == 0) return 6;
     if (strncmp((const char *) buf, "echo", 4) == 0) return 7;
     if (strncmp((const char *) buf, "shutdown", 8) == 0) return 8;
-    if (strncmp((const char *) buf, "rfetch", 6) == 0) return 9;
+    if (strncmp((const char *) buf, "fetch", 5) == 0) return 9;
     
     return 0;
 }
@@ -75,17 +75,17 @@ uint32 decode_cmd(const byte *buf) {
  */
 
 status_code cmd_help(const byte *) {
-    write("\nRIO Shell Commands:\n");
-    write("\t?:             Prints this text\n");
-    write("\texit:          Exits the shell\n");
-    write("\tshutdown:      Shuts RIO down\n");
-    write("\tproclist:      Lists active processes\n");
-    write("\tgetpid:        Prints the curr process id\n");
-    write("\tsleep <ms>:    Sleeps for <ms> milliseconds\n");
-    write("\tclear:         Clears the screen\n");
-    write("\techo <msg>:    Echoes the given text <msg>\n");
-    write("\trfetch:        Prints a fetch for RIO\n");
-    write("\n");
+    printf("\nRIO Shell Commands:\n");
+    printf("\t?:             Prints this text\n");
+    printf("\texit:          Exits the shell\n");
+    printf("\tshutdown:      Shuts RIO down\n");
+    printf("\tproclist:      Lists active processes\n");
+    printf("\tgetpid:        Prints the curr process id\n");
+    printf("\tsleep <ms>:    Sleeps for <ms> milliseconds\n");
+    printf("\tclear:         Clears the screen\n");
+    printf("\techo <msg>:    Echoes the given text <msg>\n");
+    printf("\trfetch:        Prints a fetch for RIO\n");
+    printf("\n");
     return OK;
 }
 
@@ -94,7 +94,7 @@ status_code cmd_help(const byte *) {
  */
 
 status_code cmd_exit(const byte *) {
-    write("Exiting shell...\n");
+    printf("Exiting shell...\n");
     exit();
     return OK;
 }
@@ -136,7 +136,7 @@ status_code cmd_sleep(const byte *buf) {
  */
 
 status_code cmd_clear(const byte *) {
-    write("\033[2J\033[H");
+    printf("\033[2J\033[H");
     return OK;
 }
 
@@ -146,8 +146,7 @@ status_code cmd_clear(const byte *) {
 
 status_code cmd_echo(const byte *buf) {
     const char *str = (const char *) &buf[5];
-    write(str);
-    write("\n");
+    printf("%s\n", str);
     return OK;
 }
 
@@ -164,7 +163,7 @@ status_code cmd_shutdown(const byte *) {
  * I had to do this. Layout and colors follow ~/Scripts/isfetch.
  */
 
-status_code cmd_rfetch(const byte *) {
+status_code cmd_fetch(const byte *) {
     // bird by Linda Ball, https://www.asciiart.eu/animals/birds-land
     const char *const art[] = {
         "                  ",
@@ -175,28 +174,34 @@ status_code cmd_rfetch(const byte *) {
         "      ||          ",
         "      ||          ",
     };
-    const char *const labels[] = {
-        "shell@rio", "OS:        ", "KERNEL:    ", "UPTIME:    ",
-        "PACKAGES:  ", "MEMORY:    ", "DISK:      ",
-    };
-    // shortcut: all values are hardcoded, read them from the kernel
-    // once there are syscalls for uptime, memory and disk usage
-    const char *const values[] = {
-        "", "RIO", "rio-riscv64-sv39", "idk", "9 (shell builtins)",
-        "idk   / 128 MiB (\033[32m0%\033[0m)",   // green: under 50%
-        "0 MiB / 0 MiB (\033[32m0%\033[0m)",
-    };
 
-    write("\n");
-    for (uint64 i = 0; i < sizeof(art) / sizeof(art[0]); i++) {
-        write(TURQUOISE);
-        write(art[i]);
-        write(labels[i]);
-        write(RESET);
-        write(values[i]);
-        write("\n");
-    }
-    write("\n");
+    // RAM_END - KERNEL_BASE is RAM_SIZE -> all defined in kernel space
+    const uint64 ram_kib = 128 * 1024;
+
+    // TICK_MS * 1000 -> defined in kernel space
+    const uint64 ticks_per_sec = 10000 * 1000;
+
+    uint64 used_kib = mem_usage();
+
+    // no floats: percentage in tenths
+    uint32 pct = used_kib * 1000 / ram_kib;
+
+    uint32 secs = uptime() / ticks_per_sec;
+
+    printf("\n");
+    printf("%s%sshell@rio%s\n", TURQUOISE, art[0], RESET);
+    printf("%s%sOS:        %sRIO\n", TURQUOISE, art[1], RESET);
+    printf("%s%sKERNEL:    %srio-riscv64-sv39\n", TURQUOISE, art[2], RESET);
+    printf("%s%sUPTIME:    %s%uh %um %us\n", TURQUOISE, art[3], RESET,
+                           secs / 3600, secs / 60 % 60, secs % 60);
+    printf("%s%sPACKAGES:  %s%u (shell builtins)\n", TURQUOISE, art[4],
+                   RESET, (uint32) (sizeof(cmds) / sizeof(cmds[0]) - 1));
+    printf("%s%sMEMORY:    %s%u KiB / %u KiB (%u.%u%c)\n",
+               TURQUOISE, art[5], RESET, (uint32) used_kib, (uint32) ram_kib,
+           pct / 10, pct % 10, '%');
+    printf("%s%sDISK:      %s0 KiB / 0 KiB (0%c)\n",
+                           TURQUOISE, art[6], RESET, '%');
+    printf("\n");
     return OK;
 }
 

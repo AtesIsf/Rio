@@ -118,7 +118,7 @@ byte *kalloc(int32 n) {
         }
     }
 
-    n_used_pages = result == OK ? n_used_pages + n : n_used_pages;
+    n_used_pages = result != nullptr ? n_used_pages + n : n_used_pages;
     interrupt_restore(mask);
     return result;
 }
