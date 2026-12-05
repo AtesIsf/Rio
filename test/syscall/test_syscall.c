@@ -160,6 +160,59 @@ static void write_rejects_kernel_va(void) {
     CHECK("sys_write_rejects_kernel_va", validpid(p) && (int64) r == ERR);
 }
 
+static void read_rejects_non_user_va(void) {
+    uint64 r1, r2;
+    pid p1 = usys(SYS_READ, (uint64[7]){ TRAP_FRAME_ADDR, 8 }, &r1);
+    pid p2 = usys(SYS_READ, (uint64[7]){ (uint64) &kword, 8 }, &r2);
+
+    CHECK("sys_read_rejects_non_user_va", validpid(p1) && validpid(p2)
+          && (int64) r1 == ERR && (int64) r2 == ERR);
+}
+
+static void read_fills_user_buf(void) {
+    kputs("  [EXPECTED] echo of the injected 'o':");
+    if (!uart_inject("o\r")) {
+        kputs("  [SKIP] sys_read_fills_user_buf: no UART loopback");
+        return;
+    }
+    uint64 r;
+    pid p = usys(SYS_READ, (uint64[7]){ NAME, 8 }, &r);
+    kputs("");
+    byte *b = (byte *) &udata(p)[UFIX_NAME]; // freed image, as in usys
+
+    CHECK("sys_read_fills_user_buf", validpid(p) && r == OK
+          && b[0] == 'o' && b[1] == 0 && b[2] == 'd');
+}
+
+static void getprocstate_reports_state(void) {
+    uint64 r1 = 0, r2 = 0;
+    pid w = uproc(SYS_GETPID, none);
+    pid p1 = usys(SYS_GETPROCSTATE, (uint64[7]){ (uint64) w }, &r1);
+    drop(w);
+    bool empty = STATE(N_PROCS - 1) == PROC_EMPTY;
+    pid p2 = usys(SYS_GETPROCSTATE, (uint64[7]){ N_PROCS - 1 }, &r2);
+
+    CHECK("sys_getprocstate_reports_state", validpid(w) && empty
+          && validpid(p1) && validpid(p2)
+          && r1 == PROC_SUSP && r2 == PROC_EMPTY);
+}
+
+static void yield_returns_ok(void) {
+    uint64 r;
+    pid p = usys(SYS_YIELD, none, &r);
+
+    CHECK("sys_yield_returns_ok", validpid(p) && r == OK);
+}
+
+static void listprocs_returns_ok(void) {
+    uint64 r;
+    kputs("  [EXPECTED] process table:");
+    pid p = usys(SYS_LISTPROCS, none, &r);
+    kputs("");
+
+    CHECK("sys_listprocs_returns_ok", validpid(p) && r == OK);
+}
+
 // usys(SYS_CREATE, ...) with fn = ufix_text; the child (or ERR) in *c.
 // ABI: a6 = arg count, a7 = pointer to the args array
 static pid create_run(uint64 n, uint64 argv, pid *c, uint64 *r) {
@@ -200,6 +253,11 @@ void test_syscall(void) {
     sleep_blocks_caller();
     write_user_str_ok();
     write_rejects_kernel_va();
+    read_rejects_non_user_va();
+    read_fills_user_buf();
+    getprocstate_reports_state();
+    yield_returns_ok();
+    listprocs_returns_ok();
     create_enters_fn_and_keeps_name();
     create_args_no_kernel_read();
 }

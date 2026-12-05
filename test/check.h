@@ -24,6 +24,10 @@ void test_kprint(void);
 void test_hunter(void);
 
 extern pid g_hunter; // test/kmain.c
+extern pid g_reader; // test/kmain.c
+
+// test/console/test_kprint.c: raw kprint(s) into the UART RX FIFO
+bool uart_inject(const char *s);
 
 // test/init.c: true once the hunter reaped p (bounded wait). On timeout
 // a live p is killed and a zombie re-signals the hunter.
