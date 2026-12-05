@@ -19,7 +19,9 @@ int32 strncmp(const char *s1, const char *s2, int32 n) {
 
 uint64 strlen(const char *str) {
     uint64 i = 0;
-    while (str[i++] != '\0');
+    while (str[i] != '\0') {
+        i++;
+    }
     return i;
 }
 
