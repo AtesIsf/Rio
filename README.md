@@ -160,5 +160,5 @@ flowchart TD
 
 ## Credits
 
-The bird in the `rfetch` shell command and the README icon is by Linda
+The bird in the `fetch` shell command and the README icon is by Linda
 Ball, from <https://www.asciiart.eu/animals/birds-land>.

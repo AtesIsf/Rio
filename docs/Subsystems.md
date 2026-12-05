@@ -171,6 +171,7 @@ pointer table.
 | `sleep <ms>` | `cmd_sleep` | `sleep(ms)`. |
 | `clear` | `cmd_clear` | Sends `ESC[2J ESC[H`: clears the screen and moves the cursor to the top-left. |
 | `echo <msg>` | `cmd_echo` | Prints `<msg>`. |
+| `kill <pid>` | `cmd_kill` | `SYS_KILL` on the `atoi`-parsed `<pid>`. Killing `rio_shell`, `init` or `kmain` shows the restart chain: `init` restarts the shell, `kmain` restarts `init`, and the null process restarts `kmain`. pid 0 is rejected. |
 | `fetch` | `cmd_fetch` | Prints a system info fetch with the bird logo. Uptime comes from `uptime()` and memory use from `mem_usage()` (against a hardcoded 128 MiB); the other values are hardcoded. |
 
 ## CPU Scheduler
