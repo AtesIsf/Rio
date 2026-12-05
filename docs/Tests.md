@@ -26,7 +26,8 @@ verifies.
 
 `make test` builds `rio-test.elf` and runs it in QEMU. The Makefile
 links `test/kmain.c` and `test/init.c` in place of the real `kmain` and
-`init`: boot is the same, but `init` is the test runner, started as a
+`init`. The test `kmain` starts the same processes and stays alive, but
+does not restart them, and `init` is the test runner, started as a
 kernel thread. It runs each subsystem's tests, prints the number of
 passed checks ("Verified Invariants") and failed ones ("Defects
 Exposed"), and exits QEMU through the finisher with pass or fail.
@@ -34,9 +35,9 @@ Exposed"), and exits QEMU through the finisher with pass or fail.
 `CHECK(name, cond)` (`test/check.h`) is silent on a pass and prints
 `[DEFECT] name (file:line)` on a fail. Lines marked `[EXPECTED]` show
 output that a test causes on purpose, and `[SKIP]` marks tests that
-need UART loopback when it is not available. Two checks run after the
+need UART loopback when it is not available. Three checks run after the
 summary because a defect there hangs or panics the kernel instead of
-failing a `CHECK`: `null_proc_runs_on_kernel_table` and
+failing a `CHECK`: the null process checks and
 `sys_create_passes_user_args`.
 
 U-mode tests run code from `test/user/fixture.c`, which replaces
@@ -57,7 +58,8 @@ and read back the result.
 | `test/core/test_hunter.c` | `hunter_reaped_slot_reused` | `create` hands out a reaped slot again. |
 | `test/core/test_hunter.c` | `hunter_never_reaps_pid_0` | A scan skips pid 0 even when it is marked `PROC_ZOMBIE`. |
 | `test/process/test_process.c` | `hunter_reaps_last_slot` | The scan reaches pid `N_PROCS - 1`. |
-| `test/process/test_uproc.c` | `null_proc_runs_on_kernel_table` | With only pid 0 ready, `sleep(1)` switches to the null process and back, and `satp` is `kernel_page_table` afterwards. Runs after the summary: a hang is a defect. |
+| `test/process/test_uproc.c` | `null_proc_runs_on_kernel_table` | With `kmain` and `uart_reader` killed so that only pid 0 is ready, `sleep(1)` switches to the null process and back, and `satp` is `kernel_page_table` afterwards. Runs after the summary: a hang is a defect. |
+| `test/process/test_uproc.c` | `null_proc_restarts_kmain` | When the null process runs, it starts exactly one new `kmain`, which stays alive. |
 
 ## Memory Manager
 

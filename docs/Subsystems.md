@@ -25,8 +25,8 @@ flowchart, including all contributing files and the public API endpoints
 
 | Endpoint | Description |
 | :--- | :--- |
-| `void __kentry(void)` | S-mode entry point reached from `boot.s`. Initializes memory, interrupts, paging, the process table, lobbies, semaphores, the delta list, the ready queue, the clock and the UART buffers (`uart_init`), enables `sstatus.SIE`, creates and resumes `kmain` (priority 64), then spins forever as the null process (pid 0). |
-| `process kmain(void)` | Main kernel process, created by the boot sequence (priority 64, kernel thread). Creates and resumes `hunter` (priority `INT32_MAX`), the console daemons `uart_reader` and `uart_writer` (priority 64), then the user-space `init` (priority 64), and returns. |
+| `void __kentry(void)` | S-mode entry point reached from `boot.s`. Initializes memory, interrupts, paging, the process table, lobbies, semaphores, the delta list, the ready queue, the clock and the UART buffers (`uart_init`), enables `sstatus.SIE`, creates and resumes `kmain` (priority 64), then becomes the null process (pid 0), which `kill` cannot target. `kmain` never blocks, so the null process only runs once `kmain` is gone; each time it runs, it creates and resumes a new `kmain`. Never returns. |
+| `process kmain(void)` | Main kernel process, created by the boot sequence (priority 64, kernel thread). Creates and resumes `hunter` (priority `INT32_MAX`), the console daemons `uart_reader` and `uart_writer` (priority 64), then the user-space `init` (priority 64). Then loops forever: whenever one of their slots becomes `PROC_EMPTY`, it creates and resumes a replacement, then calls `yield()`. Never returns. |
 | `process hunter(void)` | Reaper daemon. Creates `hunter_sem` (count 0), then waits on it. Each time it wakes, it scans pids `1..N_PROCS-1` and frees every `PROC_ZOMBIE`: stack, heap, kernel stack, user image, trap frame and private page tables. The slot then becomes `PROC_EMPTY`. Never returns. |
 | `extern sid hunter_sem` | Semaphore that `kill` releases to wake `hunter`. |
 | `void panic(const char *msg)` | Prints `msg`, disables interrupts and halts. Never returns. |
@@ -101,7 +101,7 @@ clash.
 | `void handler_user_trap(void)` | Points `stvec` at `dispatch_interrupt`, handles the trap via `handle_interrupt`, then calls `prepare_return`. |
 | `void prepare_return(void)` | Before returning to U-mode: disables interrupts, sets `stvec = usertrap`, fills the trap frame's `kernel_sp` and `kernel_trap`, sets `sepc`, and sets `sstatus` (`SPP = 0`, `SPIE = 1`). |
 | `void user_proc_exit(void)` | User-mode return address of every user process (`.utext`): puts `SYS_EXIT` in `a0` and runs `ecall`. |
-| `process init(void)` | First user-space process, started by `kmain`. Creates and resumes `rio_shell` (priority 64), then loops forever: when the shell's slot becomes `PROC_EMPTY` (after `exit`), it starts a new shell. Polls with `yield()`. Never returns. |
+| `process init(void)` | First user-space process, started (and restarted) by `kmain`. Creates and resumes `rio_shell` (priority 64), then loops forever: when the shell's slot becomes `PROC_EMPTY` (after `exit`), it starts a new shell. Polls with `yield()`. Never returns. |
 | `uint64 syscall(enum SyscallCode code, uint64 args[7])` | Assembly user stub: loads `args[0..6]` into `a1..a7` (the code is already in `a0`), runs `ecall` and returns `a0`. The array must always hold 7 elements. |
 
 ### Syscall ABI

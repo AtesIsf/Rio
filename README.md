@@ -104,9 +104,9 @@ flowchart TD
     end
 
     %% Boot
-    KENTRY -->|"*_init, create, resume (kmain)"| PROC
+    KENTRY -->|"*_init, create, resume (kmain, restarts)"| PROC
     KENTRY -->|"uart_init"| CONSOLE
-    KMAIN -->|"create, resume (hunter, uart_*, init)"| PROC
+    KMAIN -->|"create, resume (hunter, uart_*, init, restarts)"| PROC
     INIT -->|"create, resume, procstate (restarts)"| SHELL
     INIT -.->|"is a"| TASKS
     SHELL -.->|"is a"| TASKS

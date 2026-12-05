@@ -25,6 +25,8 @@ void test_hunter(void);
 
 extern pid g_hunter; // test/kmain.c
 extern pid g_reader; // test/kmain.c
+extern pid g_kmain; // test/kmain.c
+extern int32 g_kmain_starts; // test/kmain.c
 
 // test/console/test_kprint.c: raw kprint(s) into the UART RX FIFO
 bool uart_inject(const char *s);
