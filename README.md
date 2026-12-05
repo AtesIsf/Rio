@@ -1,4 +1,4 @@
-# RIO
+# <img src="docs/rio-icon.svg" alt="RIO bird icon" height="64"> RIO
 
 An operating system for the RISC-V architecture, written in C23.
 
@@ -61,7 +61,7 @@ Every target runs inside the container:
 ## System Architecture
 
 The following flowchart illustrates how RIO's core OS abstractions
-interact with each other (see [Subsystems.md](Subsystems.md) for detailed
+interact with each other (see [Subsystems.md](docs/Subsystems.md) for detailed
 public API endpoints and subsystem documentation):
 
 ```mermaid
@@ -159,5 +159,5 @@ flowchart TD
 
 ## Credits
 
-The bird in the `rfetch` shell command is by Linda Ball, from
-<https://www.asciiart.eu/animals/birds-land>.
+The bird in the `rfetch` shell command and the README icon is by Linda
+Ball, from <https://www.asciiart.eu/animals/birds-land>.
