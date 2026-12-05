@@ -278,7 +278,6 @@ pid handle_syscreate(struct TrapFrame *frame) {
         return ERR;
     }
 
-    // could cause a dangling pointer!
     char *name = (char *) PTE2PA((uint64) *pte);
     name = (char *) (((uint64) name) + (frame->a5 % PAGE_SIZE));
 

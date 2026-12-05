@@ -106,28 +106,6 @@ flowchart TD
     HW_TIMER -.->|"timer irq"| INT
 ```
 
-### Process Safety Net
-
-Every long-running process is restarted by its parent if it dies,
-all the way up to the null process (dashed: U-mode):
-
-```mermaid
-flowchart TD
-    KENTRY["__kentry (null process)"]
-    KMAIN["kmain"]
-    HUNTER["hunter"]
-    UART["uart_reader, uart_writer"]
-    INIT["init"]
-    SHELL["rio_shell"]
-
-    KENTRY ==>|"restarts"| KMAIN
-    KMAIN ==>|"restarts"| HUNTER & UART & INIT
-    INIT ==>|"restarts"| SHELL
-
-    classDef user stroke-dasharray: 5 5
-    class INIT,SHELL user
-```
-
 ## Credits
 
 The bird in the `fetch` shell command and the README icon is by Linda

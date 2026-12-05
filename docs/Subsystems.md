@@ -25,8 +25,8 @@ flowchart, including all contributing files and the public API endpoints
 
 | Endpoint | Description |
 | :--- | :--- |
-| `void __kentry(void)` | S-mode entry point reached from `boot.s`. Initializes memory, interrupts, paging, the process table, lobbies, semaphores, the delta list, the ready queue, the clock and the UART buffers (`uart_init`), enables `sstatus.SIE`, creates and resumes `kmain` (priority 64), then becomes the null process (pid 0), which `kill` cannot target. `kmain` never blocks, so the null process only runs once `kmain` is gone; each time it runs, it creates and resumes a new `kmain`. Never returns. |
-| `process kmain(void)` | Main kernel process, created by the boot sequence (priority 64, kernel thread). Creates and resumes `hunter` (priority `INT32_MAX`), the console daemons `uart_reader` and `uart_writer` (priority 64), then the user-space `init` (priority 64). Then loops forever: whenever one of their slots becomes `PROC_EMPTY`, it creates and resumes a replacement, then calls `yield()`. Never returns. |
+| `void __kentry(void)` | S-mode entry point reached from `boot.s`. Initializes memory, interrupts, paging, the process table, lobbies, semaphores, the delta list, the ready queue, the clock and the UART buffers (`uart_init`), enables `sstatus.SIE`, creates `kmain` (priority 64), registers it as immortal and resumes it, then becomes the null process (pid 0, also immortal) and spins forever. Restarts nothing. Never returns. |
+| `process kmain(void)` | Boot-time kernel process (priority 64, kernel thread). Creates `hunter` (priority `INT32_MAX`), the console daemons `uart_reader` and `uart_writer` (priority 64), and the user-space `init` (priority 64), registering each as immortal before resuming it. Then unregisters itself and returns, so `procend` kills it and pid 1 becomes free. |
 | `process hunter(void)` | Reaper daemon. Creates `hunter_sem` (count 0), then waits on it. Each time it wakes, it scans pids `1..N_PROCS-1` and frees every `PROC_ZOMBIE`: stack, heap, kernel stack, user image, trap frame and private page tables. The slot then becomes `PROC_EMPTY`. Never returns. |
 | `extern sid hunter_sem` | Semaphore that `kill` releases to wake `hunter`. |
 | `void panic(const char *msg)` | Prints `msg`, disables interrupts and halts. Never returns. |
@@ -60,10 +60,13 @@ flowchart, including all contributing files and the public API endpoints
 
 | Endpoint | Description |
 | :--- | :--- |
-| `void process_table_init(void)` | Marks every slot except pid 0 as `PROC_EMPTY` and gives pid 0 (the null process) `kernel_page_table`. |
-| `syscall create(void *fn, bool user_space, int32 priority, uint32 n_stack_pages, uint32 n_heap_pages, const char *name, int32 n_args, ...)` | Allocates the stack, heap and kernel stack, and sets up a new suspended process (`PROC_SUSP`). For a user process, also builds its address space (`user_vm_init`) and a trap frame that enters `fn` in U-mode, with its arguments in `a0..a7` and the rest on the user stack. Returns the pid or `ERR`. |
+| `void process_table_init(void)` | Marks every slot except pid 0 as `PROC_EMPTY` with an empty name, gives pid 0 (the null process) `kernel_page_table`, clears the immortal flags and registers pid 0 as immortal. |
+| `syscall create(void *fn, bool user_space, int32 priority, uint32 n_stack_pages, uint32 n_heap_pages, const char *name, int32 n_args, ...)` | Allocates the stack, heap and kernel stack, and sets up a new suspended process (`PROC_SUSP`). For a user process, also builds its address space (`user_vm_init`) and a trap frame that enters `fn` in U-mode, with its arguments in `a0..a7` and the rest on the user stack. Copies `name` into the table entry's own `name[PROC_NAMELEN]` (32 bytes, truncated and null-terminated), so it outlives the caller. Returns the pid or `ERR`. |
 | `syscall resume(pid id)` | Transitions a process to `PROC_READY`, inserts it into the scheduler ready queue, and calls `yield()`. Returns `ERR` for an invalid pid and for `PROC_CURR`, `PROC_READY`, `PROC_EMPTY` and `PROC_ZOMBIE` processes. Accepts `PROC_SUSP`, `PROC_SLEEP` and `PROC_WAIT`, so the semaphore and delta-list code can wake the processes they dequeue. |
-| `syscall kill(pid id)` | Removes a process from its queue (ready queue, semaphore lobby, or delta list), marks it `PROC_ZOMBIE` and releases `hunter_sem`. The hunter frees its resources before `kill` returns. Never returns when killing the current process. Rejects pid 0, `PROC_EMPTY` and `PROC_ZOMBIE`. |
+| `syscall kill(pid id)` | Removes a process from its queue (ready queue, semaphore lobby, or delta list), marks it `PROC_ZOMBIE` and releases `hunter_sem`. The hunter frees its resources before `kill` returns. Never returns when killing the current process. Rejects invalid pids, immortal processes, `PROC_EMPTY` and `PROC_ZOMBIE`. |
+| `status_code register_immortal(pid id)` | Marks `id` immortal: `kill` refuses it. Returns `ERR` for an invalid pid. |
+| `status_code unregister_immortal(pid id)` | Clears the immortal flag of `id`. Returns `ERR` for an invalid pid. |
+| `bool is_immortal(pid id)` | Returns whether `id` is immortal; `false` for an invalid pid. |
 | `void procend(void)` | Return address of every kernel thread; kills the current process. |
 | `int32 get_valid_pid(void)` | Returns the lowest `PROC_EMPTY` slot, or -1 if the table is full. |
 | `void first_run_wrapper(void)` | Assembly entry for a new kernel thread: moves its arguments into `a0..a7` and jumps to `fn` with `ra = procend`. |
@@ -101,7 +104,7 @@ clash.
 | `void handler_user_trap(void)` | Points `stvec` at `dispatch_interrupt`, handles the trap via `handle_interrupt`, then calls `prepare_return`. |
 | `void prepare_return(void)` | Before returning to U-mode: disables interrupts, sets `stvec = usertrap`, fills the trap frame's `kernel_sp` and `kernel_trap`, sets `sepc`, and sets `sstatus` (`SPP = 0`, `SPIE = 1`). |
 | `void user_proc_exit(void)` | User-mode return address of every user process (`.utext`): puts `SYS_EXIT` in `a0` and runs `ecall`. |
-| `process init(void)` | First user-space process, started (and restarted) by `kmain`. Creates and resumes `rio_shell` (priority 64), then loops forever: when the shell's slot becomes `PROC_EMPTY` (after `exit`), it starts a new shell. Polls with `yield()`. Never returns. |
+| `process init(void)` | First user-space process, started by `kmain` and immortal. Creates and resumes `rio_shell` (priority 64), then loops forever: when the shell's slot becomes `PROC_EMPTY` (after `exit`), it starts a new shell. Polls with `yield()`. Never returns. |
 | `uint64 syscall(enum SyscallCode code, uint64 args[7])` | Assembly user stub: loads `args[0..6]` into `a1..a7` (the code is already in `a0`), runs `ecall` and returns `a0`. The array must always hold 7 elements. |
 
 ### Syscall ABI
@@ -171,7 +174,8 @@ pointer table.
 | `sleep <ms>` | `cmd_sleep` | `sleep(ms)`. |
 | `clear` | `cmd_clear` | Sends `ESC[2J ESC[H`: clears the screen and moves the cursor to the top-left. |
 | `echo <msg>` | `cmd_echo` | Prints `<msg>`. |
-| `kill <pid>` | `cmd_kill` | `SYS_KILL` on the `atoi`-parsed `<pid>`. Killing `rio_shell`, `init` or `kmain` shows the restart chain: `init` restarts the shell, `kmain` restarts `init`, and the null process restarts `kmain`. pid 0 is rejected. |
+| `kill <pid>` | `cmd_kill` | `kill()` on the `atoi`-parsed `<pid>`. Killing `rio_shell` makes `init` start a new one. Immortal processes (the null process, `hunter`, the UART daemons and `init`) are rejected. |
+| `spawn <n>` | `cmd_spawn` | Creates and resumes `foo`, a user process that sleeps forever, with priority `<n>`. `<n>` must be at least 1, and exactly one space must follow `spawn`. |
 | `fetch` | `cmd_fetch` | Prints a system info fetch with the bird logo. Uptime comes from `uptime()` and memory use from `mem_usage()` (against a hardcoded 128 MiB); the other values are hardcoded. |
 
 ## CPU Scheduler
