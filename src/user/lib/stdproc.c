@@ -58,8 +58,9 @@ status_code proclist() {
     return syscall(SYS_LISTPROCS, args);
 }
 
-status_code shutdown() {
+status_code shutdown(status_code code) {
     uint64 args[7];
+    args[0] = code;
     return syscall(SYS_SHUTDOWN, args);
 }
 

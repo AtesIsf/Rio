@@ -164,6 +164,12 @@ status_code handler_syscall() {
         case SYS_GETPID:
             result = curr_pid;
             break;
+        case SYS_LISTPROCS:
+            handle_syslistprocs();
+            break;
+        case SYS_SHUTDOWN:
+            *FINISHER = frame->a1 == OK ? FINISH_PASS : FINISH_FAIL;
+            break;
 
         case SYS_NEWSEM:
             sid sem;
@@ -285,3 +291,16 @@ pid handle_syscreate(struct TrapFrame *frame) {
     return proc;
 }
 
+void handle_syslistprocs() {
+    kputs("\nList of Processes:\n");
+    kprint("\tPID 0: NULL\n");
+
+    for (uint64 i = 1; i < N_PROCS; i++) {
+        struct ProcessTableEntry *proc = &g_process_table[i];
+        if (proc->state == PROC_EMPTY) {
+            continue;
+        }
+        kprintf("\tPID %d: %s\n", i, proc->name);
+    }
+    kputs("");
+}

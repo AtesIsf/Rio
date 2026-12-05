@@ -4,6 +4,13 @@
 static status_code (*cmds[])(const byte *) = {
     nullptr,
     cmd_help,
+    cmd_exit,
+    cmd_proclist,
+    cmd_getpid,
+    cmd_sleep,
+    cmd_clear,
+    cmd_echo,
+    cmd_shutdown,
 };
 
 process rio_shell() {
@@ -44,6 +51,13 @@ uint32 decode_cmd(const byte *buf) {
     }
 
     if (strncmp((const char *) buf, "?", 1) == 0) return 1;
+    if (strncmp((const char *) buf, "exit", 4) == 0) return 2;
+    if (strncmp((const char *) buf, "proclist", 8) == 0) return 3;
+    if (strncmp((const char *) buf, "getpid", 6) == 0) return 4;
+    if (strncmp((const char *) buf, "sleep", 5) == 0) return 5;
+    if (strncmp((const char *) buf, "clear", 5) == 0) return 6;
+    if (strncmp((const char *) buf, "echo", 4) == 0) return 7;
+    if (strncmp((const char *) buf, "shutdown", 8) == 0) return 8;
     
     return 0;
 }
@@ -54,8 +68,86 @@ uint32 decode_cmd(const byte *buf) {
 
 status_code cmd_help(const byte *) {
     write("\nRIO Shell Commands:\n");
-    write("\thelp: Prints this text\n");
+    write("\t?:             Prints this text\n");
+    write("\texit:          Exits the shell\n");
+    write("\tshutdown:      Shuts RIO down\n");
+    write("\tproclist:      Lists active processes\n");
+    write("\tgetpid:        Prints the curr process id\n");
+    write("\tsleep <ms>:    Sleeps for <ms> milliseconds\n");
+    write("\tclear:         Clears the screen\n");
+    write("\techo <msg?:    Echoes the given text <msg>\n");
     write("\n");
+    return OK;
+}
+
+/**
+ * Exits the shell.
+ */
+
+status_code cmd_exit(const byte *) {
+    write("Exiting shell...\n");
+    exit();
+    return OK;
+}
+
+/**
+ * Lists all processes
+ */
+
+status_code cmd_proclist(const byte *) {
+    proclist();
+    return OK;
+}
+
+/**
+ * Prints the current process id
+ */
+
+status_code cmd_getpid(const byte *) {
+    write("getpid: unimplemented\n");
+    return OK;
+}
+
+/**
+ * Sleeps the shell for the given amount in ms
+ */
+
+status_code cmd_sleep(const byte *buf) {
+    const char *str = (const char *) &buf[6];
+    int32 ms = atoi(str);
+    if (ms < 0) {
+        return ERR;
+    }
+    sleep((uint64) ms);
+    return OK;
+}
+
+/**
+ * Clears the screen
+ */
+
+status_code cmd_clear(const byte *) {
+    write("\033[2J");
+    return OK;
+}
+
+/**
+ * Echoes the line you give
+ */
+
+status_code cmd_echo(const byte *buf) {
+    const char *str = (const char *) &buf[5];
+    write(str);
+    write("\n");
+    return OK;
+}
+
+/**
+ * Shuts the system down
+ */
+
+status_code cmd_shutdown(const byte *) {
+    shutdown(OK);
     return OK;
 }
 

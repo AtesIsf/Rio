@@ -37,6 +37,8 @@ enum SyscallCode : uint64 {
     SYS_RESUME,
     SYS_KILL,
     SYS_GETPID,
+    SYS_LISTPROCS,
+    SYS_SHUTDOWN,
     // semaphore
     SYS_NEWSEM,
     SYS_SEMWAIT,
