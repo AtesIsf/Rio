@@ -1,7 +1,7 @@
 #include "kernel/semaphore.h"
 #include <rio.h>
 
-static unsigned char *uart = UART_ADDR;
+static volatile unsigned char *uart = UART_ADDR;
 bool uart_ready = false;
 
 /* not defined at uartdriver.h to keep them private */

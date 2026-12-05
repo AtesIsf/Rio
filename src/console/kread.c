@@ -1,6 +1,6 @@
 #include <rio.h>
 
-static unsigned char *uart = UART_ADDR;
+static volatile unsigned char *uart = UART_ADDR;
 
 char kgetc() {
     char c = '\0';
