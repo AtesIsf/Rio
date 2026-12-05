@@ -38,15 +38,3 @@ status_code memset(byte *dest, byte val, uint64 len) {
     return OK;
 }
 
-/**
- * Page faults on purpose if ptrs are nullptr
- */
-
-int32 strncmp(const char *s1, const char *s2, int32 n) {
-    while (--n >= 0 && *s1 == *s2++) {
-        if (*s1++ == '\0') {
-            return 0;
-        }
-    }
-    return (n < 0 ? 0 : *s1 - *--s2);
-}

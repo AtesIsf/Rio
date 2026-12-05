@@ -52,3 +52,14 @@ pid get_pid() {
     uint64 args[7];
     return syscall(SYS_GETPID, args);
 }
+
+status_code proclist() {
+    uint64 args[7];
+    return syscall(SYS_LISTPROCS, args);
+}
+
+status_code shutdown() {
+    uint64 args[7];
+    return syscall(SYS_SHUTDOWN, args);
+}
+
