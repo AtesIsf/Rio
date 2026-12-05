@@ -83,7 +83,7 @@ status_code cmd_help(const byte *) {
     write("\tgetpid:        Prints the curr process id\n");
     write("\tsleep <ms>:    Sleeps for <ms> milliseconds\n");
     write("\tclear:         Clears the screen\n");
-    write("\techo <msg?:    Echoes the given text <msg>\n");
+    write("\techo <msg>:    Echoes the given text <msg>\n");
     write("\trfetch:        Prints a fetch for RIO\n");
     write("\n");
     return OK;
