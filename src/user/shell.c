@@ -1,6 +1,10 @@
 #include <user/riostd.h>
 #include <user/shell.h>
 
+// bold turquoise (256-color 44), and back to the default color
+static constexpr char TURQUOISE[] = "\033[0;1;38;5;44m";
+static constexpr char RESET[] = "\033[0m";
+
 static status_code (*cmds[])(const byte *) = {
     nullptr,
     cmd_help,
@@ -11,16 +15,17 @@ static status_code (*cmds[])(const byte *) = {
     cmd_clear,
     cmd_echo,
     cmd_shutdown,
-    cmd_isfetch,
+    cmd_rfetch,
 };
 
 process rio_shell() {
     write("\n");
+    write(TURQUOISE);
     write("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
     write("         Welcome to RIO         \n");
     write("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-    write(" ++ type \"?\" for help         \n");
-    write("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+    write(RESET);
+    write(" ++ type \"?\" for help         \n\n");
 
     bool shell_exit = false;
     byte buf[256];
@@ -60,7 +65,7 @@ uint32 decode_cmd(const byte *buf) {
     if (strncmp((const char *) buf, "clear", 5) == 0) return 6;
     if (strncmp((const char *) buf, "echo", 4) == 0) return 7;
     if (strncmp((const char *) buf, "shutdown", 8) == 0) return 8;
-    if (strncmp((const char *) buf, "isfetch", 7) == 0) return 9;
+    if (strncmp((const char *) buf, "rfetch", 6) == 0) return 9;
     
     return 0;
 }
@@ -79,7 +84,7 @@ status_code cmd_help(const byte *) {
     write("\tsleep <ms>:    Sleeps for <ms> milliseconds\n");
     write("\tclear:         Clears the screen\n");
     write("\techo <msg?:    Echoes the given text <msg>\n");
-    write("\tisfetch:       Prints a fetch for RIO\n");
+    write("\trfetch:        Prints a fetch for RIO\n");
     write("\n");
     return OK;
 }
@@ -156,10 +161,42 @@ status_code cmd_shutdown(const byte *) {
 }
 
 /**
- * I had to do this
+ * I had to do this. Layout and colors follow ~/Scripts/isfetch.
  */
 
-status_code cmd_isfetch(const byte *) {
+status_code cmd_rfetch(const byte *) {
+    // bird by Linda Ball, https://www.asciiart.eu/animals/birds-land
+    const char *const art[] = {
+        "                  ",
+        "      \\\\          ",
+        "      (o>         ",
+        "      //\\         ",
+        "   ___V_/_____    ",
+        "      ||          ",
+        "      ||          ",
+    };
+    const char *const labels[] = {
+        "shell@rio", "OS:        ", "KERNEL:    ", "UPTIME:    ",
+        "PACKAGES:  ", "MEMORY:    ", "DISK:      ",
+    };
+    // shortcut: all values are hardcoded, read them from the kernel
+    // once there are syscalls for uptime, memory and disk usage
+    const char *const values[] = {
+        "", "RIO", "rio-riscv64-sv39", "idk", "9 (shell builtins)",
+        "idk   / 128 MiB (\033[32m0%\033[0m)",   // green: under 50%
+        "0 MiB / 0 MiB (\033[32m0%\033[0m)",
+    };
+
+    write("\n");
+    for (uint64 i = 0; i < sizeof(art) / sizeof(art[0]); i++) {
+        write(TURQUOISE);
+        write(art[i]);
+        write(labels[i]);
+        write(RESET);
+        write(values[i]);
+        write("\n");
+    }
+    write("\n");
     return OK;
 }
 

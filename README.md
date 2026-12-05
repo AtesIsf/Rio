@@ -15,6 +15,7 @@ Kaashoek, and Robert Morris.
 - [Installation](#installation)
 - [Makefile Guide](#makefile-guide)
 - [System Architecture](#system-architecture)
+- [Credits](#credits)
 
 ## Installation
 
@@ -155,3 +156,8 @@ flowchart TD
     INT -->|"kprintf, kputs, SYS_WRITE: kprint"| CONSOLE
     CONSOLE -->|"kputc"| HW_UART
 ```
+
+## Credits
+
+The bird in the `rfetch` shell command is by Linda Ball, from
+<https://www.asciiart.eu/animals/birds-land>.
