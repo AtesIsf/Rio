@@ -26,9 +26,11 @@ static inline char to_hex(int8 digit) {
  */
 
 status_code kputc(char c) {
-    // the bit in uart that says you can write -> wait for it to be set
-    while ((uart[UART_LSR_OFFSET] & (1 << 5)) == 0);
-    *uart = c;
+    if (uart_ready) {
+        uart_sendchar(c);
+    } else {
+        *uart = c;
+    }
     return OK;
 }
 

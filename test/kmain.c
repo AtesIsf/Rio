@@ -11,6 +11,9 @@ process kmain(void) {
     g_hunter = create(hunter, false, INT32_MAX, 1, 1, "hunter", 0);
     resume(g_hunter);
 
+    resume(create(uart_reader, false, 64, 1, 1, "uart_reader", 0));
+    resume(create(uart_writer, false, 64, 1, 1, "uart_writer", 0));
+
     resume(create(init, false, 64, 1, 1, "init", 0));
 
     return OK;

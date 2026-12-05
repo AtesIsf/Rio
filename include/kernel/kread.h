@@ -3,7 +3,7 @@
 
 #include <kernel/ktypes.h>
 
-byte kgetc();
+char kgetc();
 
 status_code kread(byte *buf, uint64 len);
 

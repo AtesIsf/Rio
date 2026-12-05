@@ -2,10 +2,14 @@
 
 static unsigned char *uart = UART_ADDR;
 
-byte kgetc() {
-    // this bis says there is a char waiting
-    while ((uart[UART_LSR_OFFSET] & (1 << 0)) == 0);
-    return *uart;
+char kgetc() {
+    char c = '\0';
+    if (uart_ready) {
+        c = uart_readchar();
+    } else {
+        c = *uart;
+    }
+    return c;
 }
 
 status_code kread(byte *buf, uint64 len) {
