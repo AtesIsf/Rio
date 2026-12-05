@@ -62,13 +62,6 @@ process uart_reader() {
 
         read_buf[read_tail] = c;
 
-        // may wanna move this somewhere else later
-        if (c == '\n' || c == '\r') {
-            kprint("\n");
-        } else {
-            uart_sendchar(c);
-        }
-
         read_tail = (read_tail + 1) % UART_BUF_SIZE;
         sem_release(read_cons);
     }
