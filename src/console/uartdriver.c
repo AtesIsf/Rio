@@ -64,6 +64,7 @@ process uart_reader() {
 
         // may wanna move this somewhere else later
         if (c == '\n' || c == '\r') {
+            // clear line and move cursor to the left
             kprint("\r\x1b[2K");
         } else {
             uart_sendchar(c);
