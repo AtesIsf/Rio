@@ -66,6 +66,10 @@ void procend();
 [[nodiscard]] 
 int32 get_valid_pid();
 
+status_code register_immortal(pid id);
+status_code unregister_immortal(pid id);
+bool is_immortal(pid id);
+
 // macros
 
 #define validpid(x) (x < N_PROCS && x >= 0)

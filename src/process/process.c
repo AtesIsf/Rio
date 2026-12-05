@@ -7,6 +7,7 @@
  */
 
 struct ProcessTableEntry g_process_table[N_PROCS];
+static bool immortals[N_PROCS];
 
 void process_table_init() {
     for (int32 i = 1; i < N_PROCS; i++) {
@@ -22,6 +23,8 @@ void process_table_init() {
         g_process_table[i].state = PROC_EMPTY;
     }
     g_process_table[0].page_table_root = kernel_page_table;
+    kmemset((byte *) immortals, false, N_PROCS);
+    register_immortal(0); // null proc
 }
 
 /**
@@ -219,8 +222,9 @@ syscall resume(pid id) {
 syscall kill(pid id) {
     intmask mask = interrupt_save();
 
-    // can't be the NULL proc, so id != 0
-    if (!validpid(id) || id == 0 || g_process_table[id].state == PROC_EMPTY
+    // can't be an immortal process
+    if (!validpid(id) || is_immortal(id)
+            || g_process_table[id].state == PROC_EMPTY
             || g_process_table[id].state == PROC_ZOMBIE) {
         interrupt_restore(mask);
         return ERR;
@@ -287,5 +291,36 @@ int32 get_valid_pid() {
     }
 
     return curr;
+}
+
+status_code register_immortal(pid id) {
+    intmask mask = interrupt_save();
+    if (!validpid(id)) {
+        return ERR;
+    }
+
+    immortals[id] = true;
+
+    interrupt_restore(mask);
+    return OK;
+}
+
+status_code unregister_immortal(pid id) {
+    intmask mask = interrupt_save();
+    if (!validpid(id)) {
+        return ERR;
+    }
+
+    immortals[id] = false;
+
+    interrupt_restore(mask);
+    return OK;
+}
+
+bool is_immortal(pid id) {
+    if (!validpid(id)) {
+        return false;
+    }
+    return immortals[id];
 }
 

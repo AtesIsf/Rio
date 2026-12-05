@@ -17,6 +17,7 @@ static status_code (*cmds[])(const byte *) = {
     cmd_shutdown,
     cmd_fetch,
     cmd_kill,
+    cmd_spawn,
 };
 
 process rio_shell() {
@@ -68,6 +69,7 @@ uint32 decode_cmd(const byte *buf) {
     if (strncmp((const char *) buf, "shutdown", 8) == 0) return 8;
     if (strncmp((const char *) buf, "fetch", 5) == 0) return 9;
     if (strncmp((const char *) buf, "kill", 4) == 0) return 10;
+    if (strncmp((const char *) buf, "spawn", 5) == 0) return 11;
     
     return 0;
 }
@@ -84,6 +86,7 @@ status_code cmd_help(const byte *) {
     printf("\tproclist:     Lists active processes\n");
     printf("\tgetpid:       Prints the curr process id\n");
     printf("\tkill <pid>:   Kills the given <pid>\n");
+    printf("\tspawn <n>:    Spawn a useless process with priority <n>\n");
     printf("\tsleep <ms>:   Sleeps for <ms> milliseconds\n");
     printf("\tclear:        Clears the screen\n");
     printf("\techo <msg>:   Echoes the given text <msg>\n");
@@ -213,9 +216,26 @@ status_code cmd_fetch(const byte *) {
  */
 
 status_code cmd_kill(const byte *buf) {
-    const char *str = (const char *) &buf[4];
-    uint64 args[7];
-    args[0] = atoi(str);
-    return syscall(SYS_KILL, args);
+    const char *str = (const char *) &buf[5];
+    pid id = atoi(str);
+    return kill(id);
+}
+
+// useless process for cmd_spawn
+[[noreturn]]
+static process foo() {
+    while (true) {
+        sleep(10'000);
+    }
+}
+
+/**
+ * Spawns a useless proc with the given priority.
+ */
+
+status_code cmd_spawn(const byte *buf) {
+    const char *str = (const char *) &buf[6];
+    int32 priority = atoi(str);
+    return resume(create(foo, priority, 1, 1, "foo", 0));
 }
 

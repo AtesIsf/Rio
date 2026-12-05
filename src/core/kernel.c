@@ -8,10 +8,7 @@
 /**
  * Entry point for Rio, initializes necessary structs and calls the
  * init process. Also serves as the NULL process afterwards.
- *
- * This takes pid 0 and is unkillable using kill. Also, the NULL process
- * is the final layer of security: it keeps kmain alive, just like init and
- * kmain do for their child procs.
+ * This takes pid 0 and is unkillable using kill.
  */
 
 [[noreturn]]
@@ -31,13 +28,10 @@ void __kentry(void) {
     write_sstatus(SSTATUS_SIE);
     
     // the kmain process will have priority 64
-    pid kmain_pid = create(kmain, false, 64, 1, 1, "kmain", 0);
-    resume(kmain_pid);
+    pid kmain_id = create(kmain, false, 64, 1, 1, "kmain", 0);
+    register_immortal(kmain_id);
+    resume(kmain_id);
 
     // this basically also becomes the NULL process
-    while (true) {
-        // this can only run if kmain is dead, so we don't have to check state
-        kmain_pid = create(kmain, false, 64, 1, 1, "kmain", 0);
-        resume(kmain_pid);
-    }
+    while (true);
 }

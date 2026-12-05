@@ -7,7 +7,7 @@
  * ideally descend from this.
  */
 
-process init(void) {
+process init() {
     pid shell_id = create(rio_shell, 64, 1, 1, "rio_shell", 0);
     resume(shell_id);
     yield();
