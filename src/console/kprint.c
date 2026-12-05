@@ -167,7 +167,7 @@ void kvprintf(const char *format, va_list arg) {
                     uint64 n = va_arg(arg, uint64);
                     char least_sig = to_hex(n % 16);
                     n /= 16;
-                    char buf[7];
+                    char buf[8];
                     char *bptr = buf;
                     while (n) {
                         *bptr++ = to_hex(n % 16);

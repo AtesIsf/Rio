@@ -113,6 +113,7 @@ status_code sleep(uint64 ms);
 
 status_code write(const char *str);
 status_code read(byte *buf, uint64 len);
+void printf(const char *format, ...);
 
 byte *get_pages(uint64 n_pages);
 status_code free_pages(uint64 n_pages);
