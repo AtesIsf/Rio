@@ -47,6 +47,7 @@ Every target runs inside the container:
 - **Run test suite** (`rio-test.elf`):
   Builds and runs the bare-metal test suite headlessly in QEMU,
   self-terminating via the SiFive test finisher device upon completion.
+  See [Tests.md](docs/Tests.md) for what each test checks.
   ```bash
   make test
   make test-build     # Compile test binary without running

@@ -39,6 +39,7 @@ flowchart, including all contributing files and the public API endpoints
 | `void mem_init(void)` | Initializes the physical page allocator and its bitmap metadata. |
 | `byte *kalloc(int32 n)` | Allocates `n` contiguous 4 KiB physical pages. Returns the starting address, or `nullptr` if `n <= 0` or no such run is free. Pages are not zeroed. |
 | `syscall kfree(byte *base, int32 n)` | Deallocates `n` contiguous 4 KiB physical pages starting at `base`. Returns `ERR` for `nullptr`, `n <= 0`, or a page that is already free; `OK` otherwise. |
+| `uint64 used_page_count(void)` | Returns the number of pages in use: the kernel image and the allocator metadata (counted by `mem_init`), plus every page `kalloc` handed out and `kfree` has not taken back. |
 
 ## Virtual Memory Manager
 **Files:** `include/kernel/vm.h`, `src/memory/vm.c`, `include/kernel/hardwaredef.h`
@@ -127,14 +128,15 @@ Every wrapper below lives in `src/user/lib/` and calls `syscall()`.
 | `SYS_SEMFREE` | 12 | `status_code free_semaphore(sid sem)` | `ERR` if `a1 >= N_SEM`, otherwise `sem_free(a1)`. |
 | `SYS_SLEEP` | 13 | `status_code sleep(uint64 ms)` | `sleep(a1)`. |
 | `SYS_WRITE` | 14 | `status_code write(const char *str)` | Translates `a1` through the caller's page table (requires `PTE_V\|PTE_R\|PTE_U`) and prints it with `kprint`. The string must not cross a page boundary. |
-| `SYS_READ` | 15 | `status_code read(byte *buf, uint64 len)` | Translates `a1` like `SYS_WRITE` and fills it with `kread`, reading at most `a2` characters. Stops at Enter (`\r` or `\n`) and replaces it with `\0`. The buffer must not cross a page boundary. |
+| `SYS_READ` | 15 | `status_code read(byte *buf, uint64 len)` | Translates `a1` like `SYS_WRITE` and fills it with `kread`, reading at most `a2` characters. `kread` echoes the input, handles Backspace, and stops at Enter (`\r` or `\n`), which it replaces with `\0`. The buffer must not cross a page boundary. |
 | `SYS_GETPAGES` | 16 | `byte *get_pages(uint64 n_pages)` | Not implemented: returns `ERR`. |
 | `SYS_FREEPAGES` | 17 | `status_code free_pages(uint64 n_pages)` | Not implemented: returns `ERR`. |
-| unknown | ≥ 18 | — | Returns `ERR`. |
+| `SYS_MEMUSAGE` | 18 | `uint64 mem_usage()` | Returns `used_page_count()`. The wrapper multiplies it by 4 and returns KiB. |
+| unknown | ≥ 19 | — | Returns `ERR`. |
 
 ### User Library Helpers
 
-Plain functions in `src/user/lib/` that make no syscall.
+Functions in `src/user/lib/` that are not syscall wrappers.
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -143,6 +145,8 @@ Plain functions in `src/user/lib/` that make no syscall.
 | `int32 strncmp(const char *s1, const char *s2, int32 n)` | Compares at most `n` characters, like the C standard function. |
 | `uint64 strlen(const char *str)` | Returns the length of `str`. |
 | `int32 atoi(const char *str)` | Parses leading decimal digits and stops at the first non-digit. Returns 0 if there are none. |
+| `uint64 uptime()` | Returns the `time` CSR (`rdtime`): ticks since boot, no syscall. The shell assumes 10 MHz (10,000,000 ticks per second). |
+| `void printf(const char *format, ...)` | User-space `kprintf`: same conversions (`%d`, `%i`, `%u`, `%o`, `%x`, `%p`, `%c`, `%s`). Every piece goes out through `write()`, so each character can cost one `SYS_WRITE`. |
 
 ## Shell
 **Files:** `include/user/shell.h`, `src/user/shell.c`
@@ -163,11 +167,11 @@ pointer table.
 | `exit` | `cmd_exit` | Exits the shell; `init` starts a new one. |
 | `shutdown` | `cmd_shutdown` | `shutdown(OK)`: QEMU exits. |
 | `proclist` | `cmd_proclist` | `proclist()`. |
-| `getpid` | `cmd_getpid` | Not implemented: prints a notice. |
+| `getpid` | `cmd_getpid` | Prints `get_pid()`. |
 | `sleep <ms>` | `cmd_sleep` | `sleep(ms)`. |
 | `clear` | `cmd_clear` | Sends `ESC[2J ESC[H`: clears the screen and moves the cursor to the top-left. |
 | `echo <msg>` | `cmd_echo` | Prints `<msg>`. |
-| `rfetch` | `cmd_rfetch` | Prints a system info fetch with the bird logo. All values are hardcoded. |
+| `fetch` | `cmd_fetch` | Prints a system info fetch with the bird logo. Uptime comes from `uptime()` and memory use from `mem_usage()` (against a hardcoded 128 MiB); the other values are hardcoded. |
 
 ## CPU Scheduler
 **Files:** `include/kernel/scheduler.h`, `src/scheduler/scheduler.c`, `src/scheduler/cswtch.s`, `include/kernel/schedqueue.h`, `src/scheduler/schedqueue.c`
@@ -253,7 +257,7 @@ directly instead.
 | `status_code uart_init(void)` | Creates the four buffer semaphores, resets both rings and sets `uart_ready`. Called by `__kentry`. Returns `ERR` if a semaphore cannot be created. |
 | `extern bool uart_ready` | Whether `kputc` and `kgetc` use the buffers. |
 | `process uart_writer(void)` | Kernel daemon. Waits on `write_cons`, takes the next byte, polls LSR until THRE is set, writes it to THR, and releases `write_prod`. Never returns. |
-| `process uart_reader(void)` | Kernel daemon. Polls LSR until DR is set (calling `yield()` meanwhile), reads RBR, waits on `read_prod`, stores the byte, echoes it (Enter as `\n`), and releases `read_cons`. Never returns. |
+| `process uart_reader(void)` | Kernel daemon. Polls LSR until DR is set (calling `yield()` meanwhile), reads RBR, waits on `read_prod`, stores the byte and releases `read_cons`. It does not echo; `kread` does. Never returns. |
 | `status_code uart_sendchar(char c)` | Producer for `write_buf`. Blocks on `write_prod` while the buffer is full. |
 | `char uart_readchar(void)` | Consumer for `read_buf`. Blocks on `read_cons` until a byte arrives. |
 | `status_code kputc(char c)` | `uart_sendchar(c)` if `uart_ready`, otherwise writes `c` straight to THR. |
@@ -262,4 +266,4 @@ directly instead.
 | `void kprintf(const char *format, ...)` | Kernel formatted printing function supporting `%d`, `%i`, `%u`, `%o`, `%x`, `%p`, `%c`, and `%s`. |
 | `void kvprintf(const char *format, va_list arg)` | Core of `kprintf`; emits every character with `kputc`. |
 | `char kgetc(void)` | `uart_readchar()` if `uart_ready`, otherwise reads RBR directly. |
-| `status_code kread(byte *buf, uint64 len)` | Reads characters with `kgetc` until Enter or `len` characters. Enter (`\r` or `\n`) is replaced with `\0`. Returns `ERR` for `nullptr`. |
+| `status_code kread(byte *buf, uint64 len)` | Reads characters with `kgetc` until Enter or `len` characters, echoing each with `kputc`. Backspace (`\b` or DEL) drops the last character and prints `\b \b`. Enter (`\r` or `\n`) is echoed as `\n` and replaced with `\0`. Returns `ERR` for `nullptr`. |
