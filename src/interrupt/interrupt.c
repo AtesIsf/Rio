@@ -170,6 +170,17 @@ status_code handler_syscall() {
         case SYS_SHUTDOWN:
             *FINISHER = frame->a1 == OK ? FINISH_PASS : FINISH_FAIL;
             break;
+        case SYS_GETPROCSTATE:
+            pid id = frame->a1;
+            if (!validpid(id)) {
+                result = PROC_EMPTY;
+            } else {
+                result = g_process_table[id].state;
+            }
+            break;
+        case SYS_YIELD:
+            yield();
+            break;
 
         case SYS_NEWSEM:
             sid sem;

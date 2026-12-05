@@ -39,22 +39,29 @@ enum SyscallCode : uint64 {
     SYS_GETPID,
     SYS_LISTPROCS,
     SYS_SHUTDOWN,
+    SYS_GETPROCSTATE,
+    SYS_YIELD,
+
     // semaphore
     SYS_NEWSEM,
     SYS_SEMWAIT,
     SYS_SEMRELEASE,
     SYS_SEMFREE,
+
     // timed events
     SYS_SLEEP,
+
     // IO
     SYS_WRITE,
     SYS_READ, // TODO: console driver
+
     // memory TODO: I'm thinking of something like sbrk()
     SYS_GETPAGES,
     SYS_FREEPAGES,
 
     SYS_NCODES,
 };
+
 
 static inline bool valid_syscall(enum SyscallCode code) {
     return code < SYS_NCODES;

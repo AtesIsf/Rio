@@ -23,4 +23,6 @@ status_code cmd_echo(const byte *);
 
 status_code cmd_shutdown(const byte *);
 
+status_code cmd_isfetch(const byte *);
+
 #endif

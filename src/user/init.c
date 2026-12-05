@@ -8,10 +8,19 @@
  */
 
 process init(void) {
-    status_code result = OK;
+    pid shell_id = create(rio_shell, 64, 1, 1, "rio_shell", 0);
+    resume(shell_id);
+    yield();
 
-    result = resume(create(rio_shell, 64, 1, 1, "rio_shell", 0));
+    while (true) {
+        // PROC_EMPTY, defined in kernel space
+        if (procstate(shell_id) == 4) {
+            shell_id = create(rio_shell, 64, 1, 1, "rio_shell", 0);
+            resume(shell_id);
+        }
+        yield();
+    }
 
-    return result;
+    return OK;
 }
 

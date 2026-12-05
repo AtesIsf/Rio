@@ -55,16 +55,22 @@ enum SyscallCode : uint64 {
     SYS_GETPID,
     SYS_LISTPROCS,
     SYS_SHUTDOWN,
+    SYS_GETPROCSTATE,
+    SYS_YIELD,
+
     // semaphore
     SYS_NEWSEM,
     SYS_SEMWAIT,
     SYS_SEMRELEASE,
     SYS_SEMFREE,
+
     // timed events
     SYS_SLEEP,
+
     // IO
     SYS_WRITE,
     SYS_READ, // TODO: console driver
+
     // memory TODO: I'm thinking of something like sbrk()
     SYS_GETPAGES,
     SYS_FREEPAGES,
@@ -95,6 +101,8 @@ status_code kill(pid id);
 pid get_pid();
 status_code proclist();
 status_code shutdown(status_code code);
+uint8 procstate(pid proc);
+status_code yield();
 
 sid new_semaphore(int32 count);
 status_code semaphore_wait(sid sem);
