@@ -1,3 +1,4 @@
+#include "kernel/klib.h"
 #include <rio.h>
 
 #include <stdckdint.h>
@@ -14,7 +15,7 @@ void process_table_init() {
         g_process_table[i].ctx = (struct Context) { 0 };
         g_process_table[i].stack_base = nullptr;
         g_process_table[i].heap_start = nullptr;
-        g_process_table[i].name = "";
+        g_process_table[i].name[0] = '\0';
         g_process_table[i].page_table_root = nullptr;
         g_process_table[i].priority = 0;
         g_process_table[i].n_stack_pages = 0;
@@ -174,7 +175,8 @@ syscall create(void *fn, bool user_space, int32 priority,
     g_process_table[id].heap_start = hp;
     g_process_table[id].n_heap_pages = n_heap_pages;
     g_process_table[id].kernel_stack = kernel_stack;
-    g_process_table[id].name = name;
+    kmemcpy((byte *) g_process_table[id].name, (byte *) name, PROC_NAMELEN);
+    g_process_table[id].name[PROC_NAMELEN - 1] = '\0';
     g_process_table[id].page_table_root = root; // kernel's page if kernel proc
     g_process_table[id].data = data; // nullptr image field if kernel proc
     g_process_table[id].priority = priority;

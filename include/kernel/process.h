@@ -30,14 +30,16 @@ enum ProcState : uint8 {
 
 // Process table
 
+static constexpr uint64 PROC_NAMELEN = 32;
+
 // id = index
 struct ProcessTableEntry {
     struct Context ctx;
     struct ProcImageData data;
+    char name[PROC_NAMELEN];
     byte *stack_base; // not the top of the stack!
     byte *kernel_stack; // used while the proc is at kernel space, unmapped
     byte *heap_start;
-    const char *name;
     pte_t *page_table_root;
     int32 priority;
     int32 n_stack_pages;

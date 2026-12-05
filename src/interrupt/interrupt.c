@@ -307,14 +307,14 @@ pid handle_syscreate(struct TrapFrame *frame) {
 
 void handle_syslistprocs() {
     kputs("\nList of Processes:\n");
-    kprint("\tPID 0: NULL\n");
+    kprint("\tPID 0:\tNULL\n");
 
     for (uint64 i = 1; i < N_PROCS; i++) {
         struct ProcessTableEntry *proc = &g_process_table[i];
         if (proc->state == PROC_EMPTY) {
             continue;
         }
-        kprintf("\tPID %d: %s\n", i, proc->name);
+        kprintf("\tPID %d:\t%s\n", i, proc->name);
     }
     kputs("");
 }
