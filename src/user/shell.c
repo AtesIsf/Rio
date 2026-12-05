@@ -76,15 +76,15 @@ uint32 decode_cmd(const byte *buf) {
 
 status_code cmd_help(const byte *) {
     printf("\nRIO Shell Commands:\n");
-    printf("\t?:             Prints this text\n");
-    printf("\texit:          Exits the shell\n");
-    printf("\tshutdown:      Shuts RIO down\n");
-    printf("\tproclist:      Lists active processes\n");
-    printf("\tgetpid:        Prints the curr process id\n");
-    printf("\tsleep <ms>:    Sleeps for <ms> milliseconds\n");
-    printf("\tclear:         Clears the screen\n");
-    printf("\techo <msg>:    Echoes the given text <msg>\n");
-    printf("\trfetch:        Prints a fetch for RIO\n");
+    printf("\t?:            Prints this text\n");
+    printf("\texit:         Exits the shell\n");
+    printf("\tshutdown:     Shuts RIO down\n");
+    printf("\tproclist:     Lists active processes\n");
+    printf("\tgetpid:       Prints the curr process id\n");
+    printf("\tsleep <ms>:   Sleeps for <ms> milliseconds\n");
+    printf("\tclear:        Clears the screen\n");
+    printf("\techo <msg>:   Echoes the given text <msg>\n");
+    printf("\tfetch:        Prints a fetch for RIO\n");
     printf("\n");
     return OK;
 }
