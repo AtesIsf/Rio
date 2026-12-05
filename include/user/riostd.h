@@ -104,5 +104,8 @@ status_code read(byte *buf, uint64 len);
 
 byte *get_pages(uint64 n_pages);
 status_code free_pages(uint64 n_pages);
+status_code memcpy(byte *dest, byte *src, uint64 len);
+status_code memset(byte *dest, byte val, uint64 len);
+int32 strncmp(const char *s1, const char *s2, int32 n);
 
 #endif
