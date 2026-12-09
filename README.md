@@ -65,6 +65,8 @@ The following flowchart illustrates how RIO's core OS abstractions
 interact with each other (see [Subsystems.md](docs/Subsystems.md) for detailed
 public API endpoints and subsystem documentation):
 
+Alternatively, you can see the [git diagram](https://gitdiagram.com/atesisf/rio).
+
 ```mermaid
 flowchart TD
     subgraph U ["User Space (U-mode)"]
