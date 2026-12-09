@@ -1,8 +1,8 @@
 #include <user/riostd.h>
 #include <user/shell.h>
 
-// bold turquoise (256-color 44), and back to the default color
-static constexpr char TURQUOISE[] = "\033[0;1;38;5;44m";
+// bold bright theme cyan (ANSI 96), and back to the default color
+static constexpr char CYAN[] = "\033[0;1;96m";
 static constexpr char RESET[] = "\033[0m";
 
 static status_code (*cmds[])(const byte *) = {
@@ -22,7 +22,7 @@ static status_code (*cmds[])(const byte *) = {
 
 process rio_shell() {
     printf("\n");
-    printf("%s", TURQUOISE);
+    printf("%s", CYAN);
     printf("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
     printf("         Welcome to RIO         \n");
     printf("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
@@ -195,18 +195,18 @@ status_code cmd_fetch(const byte *) {
     uint32 secs = uptime() / ticks_per_sec;
 
     printf("\n");
-    printf("%s%sshell@rio%s\n", TURQUOISE, art[0], RESET);
-    printf("%s%sOS:        %sRIO\n", TURQUOISE, art[1], RESET);
-    printf("%s%sKERNEL:    %srio-riscv64-sv39\n", TURQUOISE, art[2], RESET);
-    printf("%s%sUPTIME:    %s%uh %um %us\n", TURQUOISE, art[3], RESET,
+    printf("%s%sshell@rio%s\n", CYAN, art[0], RESET);
+    printf("%s%sOS:        %sRIO\n", CYAN, art[1], RESET);
+    printf("%s%sKERNEL:    %srio-riscv64-sv39\n", CYAN, art[2], RESET);
+    printf("%s%sUPTIME:    %s%uh %um %us\n", CYAN, art[3], RESET,
                            secs / 3600, secs / 60 % 60, secs % 60);
-    printf("%s%sPACKAGES:  %s%u (shell builtins)\n", TURQUOISE, art[4],
+    printf("%s%sPACKAGES:  %s%u (shell builtins)\n", CYAN, art[4],
                    RESET, (uint32) (sizeof(cmds) / sizeof(cmds[0]) - 1));
     printf("%s%sMEMORY:    %s%u KiB / %u KiB (%u.%u%c)\n",
-               TURQUOISE, art[5], RESET, (uint32) used_kib, (uint32) ram_kib,
+               CYAN, art[5], RESET, (uint32) used_kib, (uint32) ram_kib,
            pct / 10, pct % 10, '%');
     printf("%s%sDISK:      %s0 KiB / 0 KiB (0%c)\n",
-                           TURQUOISE, art[6], RESET, '%');
+                           CYAN, art[6], RESET, '%');
     printf("\n");
     return OK;
 }
