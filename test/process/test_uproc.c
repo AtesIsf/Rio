@@ -120,20 +120,20 @@ void test_uproc(void) {
 
 // roadmap Phase 2.5: the null process runs on kernel_page_table. With
 // only pid 0 ready, sleeping dispatches it (first time since boot); a bad
-// satp faults forever there, so init.c runs this last. When it runs, it
-// restarts kmain (kernel.c); the restart is the proof it ran
+// satp faults forever there, so init.c runs this last. pid 0 leaves no
+// trace, so sleep returning OK with nothing else ready is the proof
 void test_null_proc(void) {
+    // kmain is immortal (kernel.c): kill must refuse it until unregistered
+    bool immortal = kill(g_kmain) == ERR;
+    unregister_immortal(g_kmain);
     // both always READY at priority 64: pid 0 is never alone with them
     kill(g_reader);
     kill(g_kmain);
     bool alone = g_sched_queue[SCHED_QUEUE_HEAD].next == 0
               && g_sched_queue[0].next == SCHED_QUEUE_TAIL;
-    int32 starts = g_kmain_starts;
     status_code s = alone ? sleep(1) : ERR;
-    bool ran = g_kmain_starts == starts + 1;
 
-    CHECK("null_proc_runs_on_kernel_table", s == OK && ran
+    CHECK("kmain_is_immortal", immortal);
+    CHECK("null_proc_runs_on_kernel_table", s == OK
           && read_satp() == INIT_SATP(kernel_page_table));
-    CHECK("null_proc_restarts_kmain", ran && validpid(g_kmain)
-          && g_process_table[g_kmain].state != PROC_EMPTY);
 }
