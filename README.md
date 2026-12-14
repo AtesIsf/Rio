@@ -1,5 +1,10 @@
 # <img src="docs/rio-icon.svg" alt="RIO bird icon" height="64"> RIO
 
+[![CI][ci-badge]][ci]
+
+[ci-badge]: https://github.com/AtesIsf/Rio/actions/workflows/ci.yml/badge.svg
+[ci]: https://github.com/AtesIsf/Rio/actions/workflows/ci.yml
+
 An operating system for the RISC-V architecture, written in C23.
 
 Using the following textbooks as guides: 
