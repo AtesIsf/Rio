@@ -57,16 +57,14 @@ static void free_entry(pid id) {
 
 [[noreturn]]
 process hunter() {
-    pid id = 1;
-
     status_code result = sem_create(0, &hunter_sem);
     if (result == ERR) {
         panic("hunter: failed to initialize semaphore");
     }
 
+    pid id = 1;
     while (true) {
-        if (id != 0 && id != curr_pid
-                && g_process_table[id].state == PROC_ZOMBIE) {
+        if (g_process_table[id].state == PROC_ZOMBIE) {
             free_entry(id);
         }
         id = (id + 1) % N_PROCS;
