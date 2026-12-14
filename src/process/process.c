@@ -1,4 +1,3 @@
-#include "kernel/klib.h"
 #include <rio.h>
 
 #include <stdckdint.h>
@@ -298,6 +297,7 @@ int32 get_valid_pid() {
 status_code register_immortal(pid id) {
     intmask mask = interrupt_save();
     if (!validpid(id)) {
+        interrupt_restore(mask);
         return ERR;
     }
 
@@ -310,6 +310,7 @@ status_code register_immortal(pid id) {
 status_code unregister_immortal(pid id) {
     intmask mask = interrupt_save();
     if (!validpid(id)) {
+        interrupt_restore(mask);
         return ERR;
     }
 
