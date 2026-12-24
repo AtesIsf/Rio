@@ -72,8 +72,8 @@ enum SyscallCode : uint64 {
     SYS_READ, // TODO: console driver
 
     // memory TODO: I'm thinking of something like sbrk()
-    SYS_GETPAGES,
-    SYS_FREEPAGES,
+    SYS_GETMEM,
+    SYS_FREEMEM,
     SYS_MEMUSAGE,
 
     SYS_NCODES,
@@ -117,8 +117,8 @@ status_code write(const char *str);
 status_code read(byte *buf, uint64 len);
 void printf(const char *format, ...);
 
-byte *get_pages(uint64 n_pages);
-status_code free_pages(uint64 n_pages);
+byte *get_mem(uint64 bytes);
+status_code free_mem(uint64 bytes);
 uint64 mem_usage();
 status_code memcpy(byte *dest, byte *src, uint64 len);
 status_code memset(byte *dest, byte val, uint64 len);

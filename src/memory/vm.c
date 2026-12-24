@@ -328,10 +328,7 @@ pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc) {
         } else {
             page_table_root = (pte_t *) kalloc(1);
             if (page_table_root == nullptr) return nullptr;
-
-            status_code result =
-                kmemset((byte *) page_table_root, 0, PAGE_SIZE);
-            if (result == ERR) return nullptr;
+            kmemset((byte *) page_table_root, 0, PAGE_SIZE);
             *pte = PA2PTE(page_table_root) | PTE_V;
         }
     }
@@ -339,5 +336,38 @@ pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc) {
     // conceptually, this is just like a linked list walk and returning
     // curr's address at the end
     return &page_table_root[VPN_INDEX(0, virt_addr)];
+}
+
+/**
+ * Performs demand paging following a page fault. Should not be called
+ * manually. Returns OK on success and ERR on failure.
+ */
+
+status_code demand_page(byte *cause_addr, bool is_load) {
+    if (cause_addr == nullptr) {
+        return ERR;
+    }
+
+    pte_t *root = g_process_table[curr_pid].page_table_root;
+    uint64 page_addr = (uint64) cause_addr / PAGE_SIZE;
+    pte_t *addr = pte_walk(root, (byte *) page_addr, false);
+    if (addr == nullptr) {
+        return ERR;
+    }
+    if (*addr < (uint64) usable_pages_start) {
+        panic("attempted illegal access");
+    }
+
+    if ((*addr & PTE_V) && (*addr & PTE_U)
+        && (((*addr & PTE_R) && is_load) || ((*addr & PTE_W) && !is_load))) {
+        addr = pte_walk(root, (byte *) page_addr, true);
+        if (addr == nullptr) {
+            return ERR;
+        }
+    } else {
+        return ERR;
+    }
+
+    return OK;
 }
 

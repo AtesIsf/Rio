@@ -17,7 +17,8 @@
 typedef enum irq : uint8 {
     IRQ_UNKNOWN,
     IRQ_CLOCK,
-    IRQ_PG_FAULT,
+    IRQ_LOAD_FAULT,
+    IRQ_STORE_FAULT,
     IRQ_SYSCALL,
     IRQ_COUNT, // keep last: sizes the handler table
 } irq;
@@ -45,7 +46,11 @@ void prepare_return();
 
 status_code handler_clock();
 
-status_code handler_page_fault();
+status_code handler_load_fault();
+
+status_code handler_store_fault();
+
+status_code handler_page_fault(bool is_load);
 
 status_code handler_syscall();
 

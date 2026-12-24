@@ -15,8 +15,6 @@ static void free_entry(pid id) {
 
     struct ProcessTableEntry *proc = &g_process_table[id];
 
-    kfree(proc->stack_base, proc->n_stack_pages);
-    kfree(proc->heap_start, proc->n_heap_pages);
     kfree(proc->kernel_stack, 1);
 
     if (proc->data.image_start != nullptr) {
@@ -33,7 +31,7 @@ static void free_entry(pid id) {
         uint64 n_stack_pages = proc->n_stack_pages;
         uint64 n_heap_pages = proc->n_heap_pages;
 
-        status_code val = unmap_pages(root, &utext_start, n_image_pages, false);
+        status_code val = unmap_pages(root, &utext_start, n_image_pages, true);
         if (val == ERR) panic("hunter: can't unmap user proc image");
 
         val = unmap_pages(root, &udata_end, n_heap_pages, false);

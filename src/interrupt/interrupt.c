@@ -5,8 +5,9 @@ void *interrupt_handler_table[IRQ_COUNT];
 void interrupts_init() {
     interrupt_handler_table[0] = nullptr;
     interrupt_handler_table[1] = handler_clock;
-    interrupt_handler_table[2] = handler_page_fault;
-    interrupt_handler_table[3] = handler_syscall;
+    interrupt_handler_table[2] = handler_load_fault;
+    interrupt_handler_table[3] = handler_store_fault;
+    interrupt_handler_table[4] = handler_syscall;
     write_stvec((uint64) dispatch_interrupt);
     // Moved at the end of the init sequence in kernel.c
     // write_sstatus(SSTATUS_SIE);
@@ -53,9 +54,12 @@ irq get_irq() {
         break;
     // TODO: you may wanna break this up later
     case SCAUSE_INSTRUCTION_PF:
+        break;
     case SCAUSE_LOAD_PF:
+        code = IRQ_LOAD_FAULT;
+        break;
     case SCAUSE_STORE_PF:
-        code = IRQ_PG_FAULT;
+        code = IRQ_STORE_FAULT;
         break;
     case SCAUSE_SYSCALL:
         code = IRQ_SYSCALL;
@@ -123,18 +127,27 @@ status_code handler_clock() {
     return OK;
 }
 
-status_code handler_page_fault() {
-    kprintf("\nPage Fault:\n\tOccurred at: 0x%x\n\tCause: 0x%x\n",
-            read_sepc(), read_stval());
-    uint64 val = read_sstatus();
+status_code handler_load_fault() {
+    return handler_page_fault(true);
+}
 
+status_code handler_store_fault() {
+    return handler_page_fault(false);
+}
+
+status_code handler_page_fault(bool is_load) {
+    uint64 val = read_sstatus();
+    uint64 cause = read_stval();
+
+    status_code result = OK;
     // user space or kernel space?
     if ((val & SSTATUS_SPP) == 0) {
-        kill(curr_pid);
+        result = demand_page((byte *) cause, is_load);
     } else {
         panic("kernel space page fault");
     }
-    return OK;
+
+    return result;
 }
 
 status_code handler_syscall() {
@@ -239,10 +252,10 @@ status_code handler_syscall() {
             }
             break;
 
-        case SYS_GETPAGES:
+        case SYS_GETMEM:
             result = ERR;
             break;
-        case SYS_FREEPAGES:
+        case SYS_FREEMEM:
             result = ERR;
             break;
         case SYS_MEMUSAGE:
