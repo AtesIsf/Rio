@@ -8,11 +8,15 @@ extern uint64 g_kcanary; // kernel .data (U=0), see test_uproc.c
 
 static void ufix_sys(void);
 static void ufix_time(void);
+static void ufix_heap(void);
+static void ufix_peek(void);
 // .udata; RET keeps its seed unless the syscall returned (the seed is
 // never a sid, so the kernel-side sem_free cleanup stays harmless)
 uint64 g_ufix_data[UFIX_N] = {
     0x5EED, 0xC0DE, [UFIX_FN_SYS] = (uint64) ufix_sys,
     [UFIX_FN_TIME] = (uint64) ufix_time,
+    [UFIX_FN_HEAP] = (uint64) ufix_heap,
+    [UFIX_FN_PEEK] = (uint64) ufix_peek,
     [UFIX_RET] = 0xDEAD'BEEF,
 };
 const char g_ufix_ro[] = "rio user rodata";       // .urodata
@@ -26,3 +30,29 @@ static void ufix_sys(void) {
 }
 // U-mode rdtime: needs scounteren.TM (boot.s), else it traps
 static void ufix_time(void) { g_ufix_data[UFIX_RET] = uptime(); }
+
+static void ufix_heap(void) {
+    uint64 *d = g_ufix_data;
+    uint64 bytes = d[UFIX_A1], mode = d[UFIX_A1 + 1];
+    if (mode == 0) {
+        byte *p = get_mem(bytes);
+        d[UFIX_RET] = (uint64) p;
+        if (p != nullptr && p != (byte *) ERR) {
+            p[0] = 0x5A;
+            p[bytes - 1] = 0xA5;
+            d[UFIX_A1 + 2] = p[0];
+            d[UFIX_A1 + 3] = p[bytes - 1];
+            d[UFIX_A1 + 5] = bytes >= 8192
+                           ? *(volatile byte *) (p + 4096) : 0;
+            d[UFIX_A1 + 4] = (uint64) free_mem(bytes);
+        }
+    } else {
+        d[UFIX_RET] = (uint64) free_mem(bytes);
+        *(volatile byte *) d[UFIX_A1 + 2] = 1;
+    }
+}
+
+static void ufix_peek(void) {
+    uint64 *d = g_ufix_data;
+    d[UFIX_RET] = *(volatile uint64 *) d[UFIX_A1];
+}

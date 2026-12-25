@@ -9,6 +9,8 @@ enum ufix_slot {
     UFIX_RET = UFIX_A1 + 7, // a0 after the ecall
     UFIX_NAME,              // "kid": user string at a nonzero offset
     UFIX_FN_TIME,           // &ufix_time (static: published here)
+    UFIX_FN_HEAP,           // &ufix_heap
+    UFIX_FN_PEEK,           // &ufix_peek
     UFIX_N,
 };
 #endif

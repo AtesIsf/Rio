@@ -3,7 +3,7 @@
 
 // User VAs (g_ufix_data slots, ufix_text) are passed as values only: the
 // runner is on kernel_page_table, where 0xC000_xxxx is unmapped.
-extern byte utext_start, utext_lma;
+extern byte utext_start, utext_lma, udata_end, kernel_end;
 extern uint64 g_ufix_data[UFIX_N];
 uint64 ufix_text(void);
 
@@ -79,16 +79,13 @@ static void getpid_returns_caller(void) {
 }
 
 static void bad_codes_return_err(void) {
-    uint64 r1, r2, r3, r4;
+    uint64 r1, r2;
     pid p1 = usys(SYS_NCODES, none, &r1);
     pid p2 = usys(UINT64_MAX, none, &r2);
-    pid p3 = usys(SYS_GETMEM, none, &r3);
-    pid p4 = usys(SYS_FREEMEM, none, &r4);
 
     CHECK("sys_bad_codes_return_err",
           validpid(p1) && (int64) r1 == ERR
-          && validpid(p2) && (int64) r2 == ERR
-          && validpid(p3) && validpid(p4));
+          && validpid(p2) && (int64) r2 == ERR);
 }
 
 static void sem_ops_from_umode(void) {
@@ -304,4 +301,60 @@ void test_syscall_tail(void) {
     drop(c);
 
     CHECK("sys_create_passes_user_args", ok);
+}
+
+static pid ufix_run(enum ufix_slot fn, const uint64 a[7],
+                    uint64 out[7], uint64 *r) {
+    int32 prio = g_process_table[curr_pid].priority;
+    pid p = create(ufn(fn), true, prio, 1, 1, "ufix", 0);
+    if (validpid(p)) {
+        kmemcpy((byte *) &udata(p)[UFIX_A1], (byte *) a,
+                7 * sizeof(uint64));
+    }
+    pid res = urun(p, r);
+    if (out != nullptr && validpid(p)) {
+        kmemcpy((byte *) out, (byte *) &udata(p)[UFIX_A1],
+                7 * sizeof(uint64));
+    }
+    return res;
+}
+
+void test_heap_tail(void) {
+    uint64 base = used_page_count(), r = 0, out[7] = {};
+    uint64 a[7] = { 2 * PAGE_SIZE, 0 };
+    pid p = ufix_run(UFIX_FN_HEAP, a, out, &r);
+    bool ptr_ok = validpid(p) && r != 0 && (int64) r != ERR;
+    CHECK("sys_getmem_returns_user_ptr", ptr_ok);
+    CHECK("uproc_demand_page_heap_rw",
+          ptr_ok && out[2] == 0x5A && out[3] == 0xA5
+          && (int64) out[4] == OK);
+    // security: freshly demand-paged page must be zero-filled
+    CHECK("uproc_demand_page_zeroed", ptr_ok && out[5] == 0);
+    CHECK("uproc_heap_reap_restores",
+          validpid(p) && used_page_count() == base);
+
+    pid p_get = usys(SYS_GETMEM, (uint64[7]){ (uint64) -PAGE_SIZE }, &r);
+    CHECK("sys_getmem_rejects_huge",
+          validpid(p_get) && (int64) r == ERR);
+
+    uint64 r1 = 0, r2 = 0;
+    pid pf1 = usys(SYS_FREEMEM, (uint64[7]){ (uint64) -PAGE_SIZE }, &r1);
+    pid pf2 = usys(SYS_FREEMEM,
+                   (uint64[7]){ (uint64) INT64_MAX + 1 }, &r2);
+    CHECK("sys_freemem_rejects_huge",
+          validpid(pf1) && (int64) r1 == ERR
+          && validpid(pf2) && (int64) r2 == ERR);
+
+    uint64 ak[7] = { (uint64) &kernel_end };
+    CHECK("uproc_read_kernel_end_kills",
+          validpid(ufix_run(UFIX_FN_PEEK, ak, nullptr, &r)));
+
+    uint64 ao[7] = { (uint64) &udata_end + PAGE_SIZE };
+    CHECK("uproc_heap_oob_kills",
+          validpid(ufix_run(UFIX_FN_PEEK, ao, nullptr, &r)));
+
+    uint64 az[7] = { PAGE_SIZE, 1, (uint64) &udata_end };
+    pid pz = ufix_run(UFIX_FN_HEAP, az, nullptr, &r);
+    CHECK("uproc_zero_heap_fault_kills",
+          validpid(pz) && (int64) r == OK);
 }
