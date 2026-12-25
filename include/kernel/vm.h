@@ -111,7 +111,7 @@ pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc);
 
 status_code demand_page(byte *cause_addr, bool is_load);
 
-status_code grow_heap(pte_t *root, int64 increment);
+byte *grow_heap(pte_t *root, int64 increment);
 
 [[nodiscard]]
 status_code map_pages(pte_t *page_table_root, byte *src, byte *dest,

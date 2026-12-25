@@ -1,15 +1,16 @@
 #include <user/riostd.h>
 
-byte *get_mem(uint64 bytes) {
+byte *get_mem(uint32 bytes) {
     uint64 args[7];
     args[0] = bytes;
     return (byte *) syscall(SYS_GETMEM, args);
 }
 
-status_code free_mem(uint64 bytes) {
+status_code free_mem(uint32 bytes) {
     uint64 args[7];
     args[0] = bytes;
-    return syscall(SYS_FREEMEM, args);
+    byte *result = (byte *) syscall(SYS_FREEMEM, args);
+    return result == nullptr ? ERR : OK;
 }
 
 /**

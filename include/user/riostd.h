@@ -117,8 +117,8 @@ status_code write(const char *str);
 status_code read(byte *buf, uint64 len);
 void printf(const char *format, ...);
 
-byte *get_mem(uint64 bytes);
-status_code free_mem(uint64 bytes);
+byte *get_mem(uint32 bytes);
+status_code free_mem(uint32 bytes);
 uint64 mem_usage();
 status_code memcpy(byte *dest, byte *src, uint64 len);
 status_code memset(byte *dest, byte val, uint64 len);

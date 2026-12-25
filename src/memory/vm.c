@@ -375,26 +375,35 @@ status_code demand_page(byte *cause_addr, bool is_load) {
     return OK;
 }
 
-status_code grow_heap(pte_t *root, int64 increment) {
+/**
+ * Basically sbrk. Returns nullptr on error.
+ */
+
+byte *grow_heap(pte_t *root, int64 increment) {
     intmask mask = interrupt_save();
     if (root == nullptr) {
-        return ERR;
+        interrupt_restore(mask);
+        return nullptr;
     }
 
     int64 abs_increment = increment > 0 ? increment : -increment;
-    abs_increment = PAGE_ROUND_UP(abs_increment);
+    abs_increment = PAGE_ROUND_UP(abs_increment) / PAGE_SIZE;
     increment = increment > 0 ? abs_increment : -abs_increment;
 
     struct ProcessTableEntry *proc = &g_process_table[curr_pid];
-    // having a crazy large heap should not be an issue -> demand paging
-    if (proc->n_heap_pages + increment < 0) {
-        interrupt_restore(mask);
-        return ERR;
-    }
 
-    proc->n_heap_pages += increment;
+    // only makes sense for increasing the heap size
+    byte *new_start = &udata_end + proc->n_heap_pages * PAGE_SIZE;
+
+    // having a crazy large heap should not be an issue -> demand paging
+    int32 next; // cant be int64 -> n_heap_pages is int32
+    if (ckd_add(&next, proc->n_heap_pages, increment) || next < 0) {
+        interrupt_restore(mask);
+        return nullptr;
+    }
+    proc->n_heap_pages = next;
 
     interrupt_restore(mask);
-    return OK;
+    return new_start;
 }
 

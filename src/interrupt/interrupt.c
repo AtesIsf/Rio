@@ -1,6 +1,6 @@
 #include <rio.h>
 
-extern byte kernel_end;
+extern byte udata_end;
 
 void *interrupt_handler_table[IRQ_COUNT];
 
@@ -144,8 +144,9 @@ status_code handler_page_fault(bool is_load) {
     uint64 cause = read_stval();
 
     struct ProcessTableEntry *proc = &g_process_table[curr_pid];
-    if (cause >= proc->n_heap_pages * PAGE_SIZE + (uint64) &kernel_end
-               || cause < (uint64) &kernel_end) {
+    if (cause >= proc->n_heap_pages * PAGE_SIZE + (uint64) &udata_end
+               || cause < (uint64) &udata_end) {
+        kill(curr_pid); // segfault
         return ERR; 
     }
 
@@ -269,12 +270,14 @@ status_code handler_syscall() {
             break;
 
         case SYS_GETMEM:
-            result = grow_heap(g_process_table[curr_pid].page_table_root,
-                                frame->a1);
+            result = (uint64) grow_heap(
+                    g_process_table[curr_pid].page_table_root, 
+                    (int64) frame->a1);
             break;
         case SYS_FREEMEM:
-            result = grow_heap(g_process_table[curr_pid].page_table_root,
-                                -frame->a1);
+            result = (uint64) grow_heap(
+                    g_process_table[curr_pid].page_table_root, 
+                    (int64) -frame->a1);
             break;
         case SYS_MEMUSAGE:
             result = used_page_count();

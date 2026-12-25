@@ -23,6 +23,7 @@ static void free_entry(pid id) {
     if (proc->data.trap_frame_page != nullptr) {
         kfree(proc->data.trap_frame_page, 1);
     }
+    // user proc
     if (proc->page_table_root != nullptr && id != 0
             && proc->page_table_root != kernel_page_table) {
 
@@ -31,26 +32,22 @@ static void free_entry(pid id) {
         uint64 n_stack_pages = proc->n_stack_pages;
         uint64 n_heap_pages = proc->n_heap_pages;
 
-        status_code val = unmap_pages(root, &utext_start, n_image_pages, true);
+        status_code val = unmap_pages(root, &utext_start, n_image_pages, false);
         if (val == ERR) panic("hunter: can't unmap user proc image");
 
-        val = unmap_pages(root, (byte *) RAM_END - n_stack_pages * PAGE_SIZE,
-                            n_stack_pages, true);
-        if (val == ERR) panic("hunter: can't unmap user stack image");
-        val = unmap_pages(root, usable_pages_start, n_heap_pages, true);
-        if (val == ERR) panic("hunter: can't unmap user heap image");
-
-
-        val = unmap_pages(root, &udata_end, n_heap_pages, false);
+        val = unmap_pages(root, &udata_end, n_heap_pages, true);
         if (val == ERR) panic("hunter: can't unmap user proc heap");
 
         val = unmap_pages(root,
                 (byte *) MAX_VIRT_ADDR - n_stack_pages * PAGE_SIZE,
-                n_stack_pages, false);
+                n_stack_pages, true);
         if (val == ERR) panic("hunter: can't unmap user proc stack");
 
         val = free_page_table(root);
         if (val == ERR) panic("hunter: couldn't free page table entries");
+    } else if (id != 0) { // kernel proc
+        kfree(proc->stack_base, proc->n_stack_pages);
+        kfree(proc->heap_start, proc->n_heap_pages);
     }
     proc->state = PROC_EMPTY;
     interrupt_restore(mask);
