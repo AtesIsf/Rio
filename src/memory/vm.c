@@ -343,35 +343,35 @@ pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc) {
  * manually. Returns OK on success and ERR on failure.
  */
 
-status_code demand_page(byte *cause_addr, bool is_load) {
-    if (cause_addr == nullptr) {
+status_code demand_page(byte *cause_addr) {
+    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
+    if (cause_addr == nullptr || proc->n_heap_pages <= 0) {
         return ERR;
     }
 
-    pte_t *root = g_process_table[curr_pid].page_table_root;
+    uint64 start = (uint64) &udata_end;
+    uint64 end = start + (uint64) proc->n_heap_pages * PAGE_SIZE;
     uint64 page_addr = PAGE_ROUND_DOWN((uint64) cause_addr);
-
-    pte_t *addr = pte_walk(root, (byte *) page_addr, false);
-    uint64 proc_heap_last_page = (uint64) &kernel_end +
-                    (g_process_table[curr_pid].n_heap_pages - 1) * PAGE_SIZE;
-    if (addr == nullptr || page_addr > proc_heap_last_page) {
-        return ERR;
-    }
-    if (PTE2PA(*addr) < (uint64) usable_pages_start) {
-        panic("attempted illegal access");
-    }
-
-    if ((((*addr & PTE_R) && is_load) || ((*addr & PTE_W) && !is_load))
-            && (*addr & PTE_U)) {
-        addr = pte_walk(root, (byte *) page_addr, true);
-        if (addr == nullptr) {
-            return ERR;
-        }
-        // map pages here for the new page
-    } else {
+    if (page_addr < start || page_addr >= end) {
         return ERR;
     }
 
+    pte_t *root = proc->page_table_root;
+    pte_t *pte = pte_walk(root, (byte *) page_addr, false);
+    if (pte != nullptr && (*pte & PTE_V) != 0) {
+        return ERR; // already mapped -> permission fault
+    }
+
+    byte *pa = kalloc(1);
+    if (pa == nullptr) {
+        return ERR;
+    }
+    kmemset(pa, 0, PAGE_SIZE);
+    if (map_pages(root, (byte *) page_addr, pa, 1,
+                  PTE_U | PTE_R | PTE_W) == ERR) {
+        kfree(pa, 1);
+        return ERR;
+    }
     return OK;
 }
 
@@ -382,6 +382,11 @@ status_code demand_page(byte *cause_addr, bool is_load) {
 byte *grow_heap(pte_t *root, int64 increment) {
     intmask mask = interrupt_save();
     if (root == nullptr) {
+        interrupt_restore(mask);
+        return nullptr;
+    }
+
+    if (increment == INT64_MIN) {
         interrupt_restore(mask);
         return nullptr;
     }
@@ -400,6 +405,14 @@ byte *grow_heap(pte_t *root, int64 increment) {
     if (ckd_add(&next, proc->n_heap_pages, increment) || next < 0) {
         interrupt_restore(mask);
         return nullptr;
+    }
+    if (next < proc->n_heap_pages) {
+        byte *va = &udata_end + (uint64) next * PAGE_SIZE;
+        if (unmap_pages(root, va, proc->n_heap_pages - next, true) == ERR) {
+            interrupt_restore(mask);
+            return nullptr;
+        }
+        sfence_vma();
     }
     proc->n_heap_pages = next;
 

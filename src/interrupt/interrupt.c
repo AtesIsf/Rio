@@ -7,9 +7,8 @@ void *interrupt_handler_table[IRQ_COUNT];
 void interrupts_init() {
     interrupt_handler_table[0] = nullptr;
     interrupt_handler_table[1] = handler_clock;
-    interrupt_handler_table[2] = handler_load_fault;
-    interrupt_handler_table[3] = handler_store_fault;
-    interrupt_handler_table[4] = handler_syscall;
+    interrupt_handler_table[2] = handler_page_fault;
+    interrupt_handler_table[3] = handler_syscall;
     write_stvec((uint64) dispatch_interrupt);
     // Moved at the end of the init sequence in kernel.c
     // write_sstatus(SSTATUS_SIE);
@@ -54,14 +53,11 @@ irq get_irq() {
 
     case SCAUSE_SOFTWARE: // unused for now
         break;
-    // TODO: you may wanna break this up later
-    case SCAUSE_INSTRUCTION_PF:
+    case SCAUSE_INSTRUCTION_PF: // TODO: may need to implement later
         break;
     case SCAUSE_LOAD_PF:
-        code = IRQ_LOAD_FAULT;
-        break;
     case SCAUSE_STORE_PF:
-        code = IRQ_STORE_FAULT;
+        code = IRQ_PAGE_FAULT;
         break;
     case SCAUSE_SYSCALL:
         code = IRQ_SYSCALL;
@@ -129,38 +125,30 @@ status_code handler_clock() {
     return OK;
 }
 
-status_code handler_load_fault() {
-    return handler_page_fault(true);
-}
-
-status_code handler_store_fault() {
-    return handler_page_fault(false);
-}
-
-status_code handler_page_fault(bool is_load) {
+status_code handler_page_fault() {
     intmask mask = interrupt_save();
 
     uint64 val = read_sstatus();
     uint64 cause = read_stval();
 
-    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
-    if (cause >= proc->n_heap_pages * PAGE_SIZE + (uint64) &udata_end
-               || cause < (uint64) &udata_end) {
-        kill(curr_pid); // segfault
-        return ERR; 
+    if ((val & SSTATUS_SPP) != 0) {
+        panic("kernel space page fault");
     }
 
-    status_code result = OK;
-    // user space or kernel space?
-    if ((val & SSTATUS_SPP) == 0) {
-        result = demand_page((byte *) cause, is_load);
-        if (result == ERR) {
-            interrupt_restore(mask); 
-            kill(curr_pid);
-            return result;
-        }
-    } else {
-        panic("kernel space page fault");
+    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
+    uint64 end = (uint64) &udata_end
+               + (uint64) proc->n_heap_pages * PAGE_SIZE;
+    if (cause >= end || cause < (uint64) &udata_end) {
+        interrupt_restore(mask);
+        kill(curr_pid); // segfault
+        return ERR;
+    }
+
+    status_code result = demand_page((byte *) cause);
+    if (result == ERR) {
+        interrupt_restore(mask);
+        kill(curr_pid);
+        return result;
     }
 
     interrupt_restore(mask);
@@ -270,14 +258,22 @@ status_code handler_syscall() {
             break;
 
         case SYS_GETMEM:
-            result = (uint64) grow_heap(
-                    g_process_table[curr_pid].page_table_root, 
-                    (int64) frame->a1);
+            if (frame->a1 > (uint64) INT64_MAX) {
+                result = 0;
+            } else {
+                result = (uint64) grow_heap(
+                        g_process_table[curr_pid].page_table_root,
+                        (int64) frame->a1);
+            }
             break;
         case SYS_FREEMEM:
-            result = (uint64) grow_heap(
-                    g_process_table[curr_pid].page_table_root, 
-                    (int64) -frame->a1);
+            if (frame->a1 > (uint64) INT64_MAX) {
+                result = 0;
+            } else {
+                result = (uint64) grow_heap(
+                        g_process_table[curr_pid].page_table_root,
+                        -(int64) frame->a1);
+            }
             break;
         case SYS_MEMUSAGE:
             result = used_page_count();
