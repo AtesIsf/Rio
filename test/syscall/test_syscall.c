@@ -82,8 +82,8 @@ static void bad_codes_return_err(void) {
     uint64 r1, r2, r3, r4;
     pid p1 = usys(SYS_NCODES, none, &r1);
     pid p2 = usys(UINT64_MAX, none, &r2);
-    pid p3 = usys(SYS_GETPAGES, none, &r3);
-    pid p4 = usys(SYS_FREEPAGES, none, &r4);
+    pid p3 = usys(SYS_GETMEM, none, &r3);
+    pid p4 = usys(SYS_FREEMEM, none, &r4);
 
     CHECK("sys_bad_codes_return_err",
           validpid(p1) && (int64) r1 == ERR

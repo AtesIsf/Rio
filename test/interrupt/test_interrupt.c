@@ -61,7 +61,8 @@ static void irq_table_wired(void) {
     CHECK("irq_table_wired",
           t[IRQ_UNKNOWN] == nullptr &&
           t[IRQ_CLOCK] == (void *) handler_clock &&
-          t[IRQ_PG_FAULT] == (void *) handler_page_fault);
+          t[IRQ_LOAD_FAULT] == (void *) handler_load_fault &&
+          t[IRQ_STORE_FAULT] == (void *) handler_store_fault);
 }
 
 void test_interrupt(void) {

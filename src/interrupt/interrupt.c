@@ -1,5 +1,7 @@
 #include <rio.h>
 
+extern byte kernel_end;
+
 void *interrupt_handler_table[IRQ_COUNT];
 
 void interrupts_init() {
@@ -136,17 +138,31 @@ status_code handler_store_fault() {
 }
 
 status_code handler_page_fault(bool is_load) {
+    intmask mask = interrupt_save();
+
     uint64 val = read_sstatus();
     uint64 cause = read_stval();
+
+    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
+    if (cause >= proc->n_heap_pages * PAGE_SIZE + (uint64) &kernel_end
+               || cause < (uint64) &kernel_end) {
+        return ERR; 
+    }
 
     status_code result = OK;
     // user space or kernel space?
     if ((val & SSTATUS_SPP) == 0) {
         result = demand_page((byte *) cause, is_load);
+        if (result == ERR) {
+            interrupt_restore(mask); 
+            kill(curr_pid);
+            return result;
+        }
     } else {
         panic("kernel space page fault");
     }
 
+    interrupt_restore(mask);
     return result;
 }
 

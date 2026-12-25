@@ -34,6 +34,13 @@ static void free_entry(pid id) {
         status_code val = unmap_pages(root, &utext_start, n_image_pages, true);
         if (val == ERR) panic("hunter: can't unmap user proc image");
 
+        val = unmap_pages(root, (byte *) RAM_END - n_stack_pages * PAGE_SIZE,
+                            n_stack_pages, true);
+        if (val == ERR) panic("hunter: can't unmap user stack image");
+        val = unmap_pages(root, usable_pages_start, n_heap_pages, true);
+        if (val == ERR) panic("hunter: can't unmap user heap image");
+
+
         val = unmap_pages(root, &udata_end, n_heap_pages, false);
         if (val == ERR) panic("hunter: can't unmap user proc heap");
 

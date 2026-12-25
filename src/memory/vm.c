@@ -349,25 +349,52 @@ status_code demand_page(byte *cause_addr, bool is_load) {
     }
 
     pte_t *root = g_process_table[curr_pid].page_table_root;
-    uint64 page_addr = (uint64) cause_addr / PAGE_SIZE;
+    uint64 page_addr = PAGE_ROUND_DOWN((uint64) cause_addr);
+
     pte_t *addr = pte_walk(root, (byte *) page_addr, false);
-    if (addr == nullptr) {
+    uint64 proc_heap_last_page = (uint64) &kernel_end +
+                    (g_process_table[curr_pid].n_heap_pages - 1) * PAGE_SIZE;
+    if (addr == nullptr || page_addr > proc_heap_last_page) {
         return ERR;
     }
-    if (*addr < (uint64) usable_pages_start) {
+    if (PTE2PA(*addr) < (uint64) usable_pages_start) {
         panic("attempted illegal access");
     }
 
-    if ((*addr & PTE_V) && (*addr & PTE_U)
-        && (((*addr & PTE_R) && is_load) || ((*addr & PTE_W) && !is_load))) {
+    if ((((*addr & PTE_R) && is_load) || ((*addr & PTE_W) && !is_load))
+            && (*addr & PTE_U)) {
         addr = pte_walk(root, (byte *) page_addr, true);
         if (addr == nullptr) {
             return ERR;
         }
+        // map pages here for the new page
     } else {
         return ERR;
     }
 
+    return OK;
+}
+
+status_code grow_heap(pte_t *root, int64 increment) {
+    intmask mask = interrupt_save();
+    if (root == nullptr) {
+        return ERR;
+    }
+
+    int64 abs_increment = increment > 0 ? increment : -increment;
+    abs_increment = PAGE_ROUND_UP(abs_increment);
+    increment = increment > 0 ? abs_increment : -abs_increment;
+
+    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
+    // having a crazy large heap should not be an issue -> demand paging
+    if (proc->n_heap_pages + increment < 0) {
+        interrupt_restore(mask);
+        return ERR;
+    }
+
+    proc->n_heap_pages += increment;
+
+    interrupt_restore(mask);
     return OK;
 }
 
