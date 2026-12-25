@@ -38,13 +38,16 @@ static bool errors_keep(bool want) {
     STEP(sem_abort(-1, 0));
     STEP(sleep_abort(-1));
     STEP(unsleep(-1));
+    ok &= grow_heap(nullptr, PAGE_SIZE) == nullptr && sie() == want;
 #undef STEP
     return ok;
 }
 
 static void errors_with_sie_on(void) {
     bool start_on = sie();
+    intmask mask = start_on ? SSTATUS_SIE : 0;
     bool ok = errors_keep(true);
+    interrupt_restore(mask);
     CHECK("syscall_errors_keep_sie_on", start_on && ok);
 }
 
@@ -61,7 +64,22 @@ static void irq_table_wired(void) {
     CHECK("irq_table_wired",
           t[IRQ_UNKNOWN] == nullptr &&
           t[IRQ_CLOCK] == (void *) handler_clock &&
-          t[IRQ_PG_FAULT] == (void *) handler_page_fault);
+          t[IRQ_PAGE_FAULT] == (void *) handler_page_fault &&
+          t[IRQ_SYSCALL] == (void *) handler_syscall);
+}
+
+static void get_irq_pf_codes(void) {
+    intmask m = interrupt_save();
+    uint64 old = read_scause();
+    write_scause(SCAUSE_LOAD_PF);
+    irq ld = get_irq();
+    write_scause(SCAUSE_STORE_PF);
+    irq st = get_irq();
+    write_scause(old);
+    interrupt_restore(m);
+
+    CHECK("get_irq_pf_codes",
+          ld == IRQ_PAGE_FAULT && st == IRQ_PAGE_FAULT);
 }
 
 void test_interrupt(void) {
@@ -69,4 +87,5 @@ void test_interrupt(void) {
     errors_with_sie_on();
     errors_with_sie_off();
     irq_table_wired();
+    get_irq_pf_codes();
 }

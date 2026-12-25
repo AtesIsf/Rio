@@ -56,8 +56,8 @@ enum SyscallCode : uint64 {
     SYS_READ, // TODO: console driver
 
     // memory TODO: I'm thinking of something like sbrk()
-    SYS_GETPAGES,
-    SYS_FREEPAGES,
+    SYS_GETMEM,
+    SYS_FREEMEM,
     SYS_MEMUSAGE,
 
     SYS_NCODES,

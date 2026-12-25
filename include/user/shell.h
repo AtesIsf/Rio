@@ -29,4 +29,6 @@ status_code cmd_kill(const byte *);
 
 status_code cmd_spawn(const byte *);
 
+status_code cmd_chud(const byte *);
+
 #endif

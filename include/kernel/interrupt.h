@@ -17,7 +17,7 @@
 typedef enum irq : uint8 {
     IRQ_UNKNOWN,
     IRQ_CLOCK,
-    IRQ_PG_FAULT,
+    IRQ_PAGE_FAULT,
     IRQ_SYSCALL,
     IRQ_COUNT, // keep last: sizes the handler table
 } irq;

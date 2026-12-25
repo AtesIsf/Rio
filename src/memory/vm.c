@@ -328,10 +328,7 @@ pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc) {
         } else {
             page_table_root = (pte_t *) kalloc(1);
             if (page_table_root == nullptr) return nullptr;
-
-            status_code result =
-                kmemset((byte *) page_table_root, 0, PAGE_SIZE);
-            if (result == ERR) return nullptr;
+            kmemset((byte *) page_table_root, 0, PAGE_SIZE);
             *pte = PA2PTE(page_table_root) | PTE_V;
         }
     }
@@ -339,5 +336,87 @@ pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc) {
     // conceptually, this is just like a linked list walk and returning
     // curr's address at the end
     return &page_table_root[VPN_INDEX(0, virt_addr)];
+}
+
+/**
+ * Performs demand paging following a page fault. Should not be called
+ * manually. Returns OK on success and ERR on failure.
+ */
+
+status_code demand_page(byte *cause_addr) {
+    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
+    if (cause_addr == nullptr || proc->n_heap_pages <= 0) {
+        return ERR;
+    }
+
+    uint64 start = (uint64) &udata_end;
+    uint64 end = start + (uint64) proc->n_heap_pages * PAGE_SIZE;
+    uint64 page_addr = PAGE_ROUND_DOWN((uint64) cause_addr);
+    if (page_addr < start || page_addr >= end) {
+        return ERR;
+    }
+
+    pte_t *root = proc->page_table_root;
+    pte_t *pte = pte_walk(root, (byte *) page_addr, false);
+    if (pte != nullptr && (*pte & PTE_V) != 0) {
+        return ERR; // already mapped -> permission fault
+    }
+
+    byte *pa = kalloc(1);
+    if (pa == nullptr) {
+        return ERR;
+    }
+    kmemset(pa, 0, PAGE_SIZE);
+    if (map_pages(root, (byte *) page_addr, pa, 1,
+                  PTE_U | PTE_R | PTE_W) == ERR) {
+        kfree(pa, 1);
+        return ERR;
+    }
+    return OK;
+}
+
+/**
+ * Basically sbrk. Returns nullptr on error.
+ */
+
+byte *grow_heap(pte_t *root, int64 increment) {
+    intmask mask = interrupt_save();
+    if (root == nullptr) {
+        interrupt_restore(mask);
+        return nullptr;
+    }
+
+    if (increment == INT64_MIN) {
+        interrupt_restore(mask);
+        return nullptr;
+    }
+
+    int64 abs_increment = increment > 0 ? increment : -increment;
+    abs_increment = PAGE_ROUND_UP(abs_increment) / PAGE_SIZE;
+    increment = increment > 0 ? abs_increment : -abs_increment;
+
+    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
+
+    // only makes sense for increasing the heap size
+    byte *new_start = &udata_end + proc->n_heap_pages * PAGE_SIZE;
+
+    // having a crazy large heap should not be an issue -> demand paging
+    int32 next; // cant be int64 -> n_heap_pages is int32
+    if (ckd_add(&next, proc->n_heap_pages, increment) || next < 0) {
+        interrupt_restore(mask);
+        return nullptr;
+    }
+    if (next < proc->n_heap_pages) {
+        byte *va = &udata_end + (uint64) next * PAGE_SIZE;
+        if (unmap_pages(root, va, proc->n_heap_pages - next, true) == ERR) {
+            interrupt_restore(mask);
+            return nullptr;
+        }
+        sfence_vma();
+    }
+    proc->n_heap_pages = next;
+
+    interrupt_restore(mask);
+    return new_start;
 }
 

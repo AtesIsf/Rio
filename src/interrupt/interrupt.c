@@ -1,5 +1,7 @@
 #include <rio.h>
 
+extern byte udata_end;
+
 void *interrupt_handler_table[IRQ_COUNT];
 
 void interrupts_init() {
@@ -51,11 +53,11 @@ irq get_irq() {
 
     case SCAUSE_SOFTWARE: // unused for now
         break;
-    // TODO: you may wanna break this up later
-    case SCAUSE_INSTRUCTION_PF:
+    case SCAUSE_INSTRUCTION_PF: // TODO: may need to implement later
+        break;
     case SCAUSE_LOAD_PF:
     case SCAUSE_STORE_PF:
-        code = IRQ_PG_FAULT;
+        code = IRQ_PAGE_FAULT;
         break;
     case SCAUSE_SYSCALL:
         code = IRQ_SYSCALL;
@@ -124,17 +126,33 @@ status_code handler_clock() {
 }
 
 status_code handler_page_fault() {
-    kprintf("\nPage Fault:\n\tOccurred at: 0x%x\n\tCause: 0x%x\n",
-            read_sepc(), read_stval());
-    uint64 val = read_sstatus();
+    intmask mask = interrupt_save();
 
-    // user space or kernel space?
-    if ((val & SSTATUS_SPP) == 0) {
-        kill(curr_pid);
-    } else {
+    uint64 val = read_sstatus();
+    uint64 cause = read_stval();
+
+    if ((val & SSTATUS_SPP) != 0) {
         panic("kernel space page fault");
     }
-    return OK;
+
+    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
+    uint64 end = (uint64) &udata_end
+               + (uint64) proc->n_heap_pages * PAGE_SIZE;
+    if (cause >= end || cause < (uint64) &udata_end) {
+        interrupt_restore(mask);
+        kill(curr_pid); // segfault
+        return ERR;
+    }
+
+    status_code result = demand_page((byte *) cause);
+    if (result == ERR) {
+        interrupt_restore(mask);
+        kill(curr_pid);
+        return result;
+    }
+
+    interrupt_restore(mask);
+    return result;
 }
 
 status_code handler_syscall() {
@@ -239,11 +257,23 @@ status_code handler_syscall() {
             }
             break;
 
-        case SYS_GETPAGES:
-            result = ERR;
+        case SYS_GETMEM:
+            if (frame->a1 > (uint64) INT64_MAX) {
+                result = 0;
+            } else {
+                result = (uint64) grow_heap(
+                        g_process_table[curr_pid].page_table_root,
+                        (int64) frame->a1);
+            }
             break;
-        case SYS_FREEPAGES:
-            result = ERR;
+        case SYS_FREEMEM:
+            if (frame->a1 > (uint64) INT64_MAX) {
+                result = 0;
+            } else {
+                result = (uint64) grow_heap(
+                        g_process_table[curr_pid].page_table_root,
+                        -(int64) frame->a1);
+            }
             break;
         case SYS_MEMUSAGE:
             result = used_page_count();

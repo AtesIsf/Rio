@@ -1,15 +1,16 @@
 #include <user/riostd.h>
 
-byte *get_pages(uint64 n_pages) {
+byte *get_mem(uint32 bytes) {
     uint64 args[7];
-    args[0] = n_pages;
-    return (byte *) syscall(SYS_GETPAGES, args);
+    args[0] = bytes;
+    return (byte *) syscall(SYS_GETMEM, args);
 }
 
-status_code free_pages(uint64 n_pages) {
+status_code free_mem(uint32 bytes) {
     uint64 args[7];
-    args[0] = n_pages;
-    return syscall(SYS_FREEPAGES, args);
+    args[0] = bytes;
+    byte *result = (byte *) syscall(SYS_FREEMEM, args);
+    return result == nullptr ? ERR : OK;
 }
 
 /**

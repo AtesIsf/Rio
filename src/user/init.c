@@ -8,12 +8,11 @@
  */
 
 process init() {
-    pid shell_id = create(rio_shell, 64, 1, 1, "rio_shell", 0);
+    pid shell_id = create(rio_shell, 64, 1, 1, "rio shell", 0);
     resume(shell_id);
-    yield();
 
     while (true) {
-        // PROC_EMPTY, defined in kernel space
+        // PROC_EMPTY = 4, defined in kernel space
         if (procstate(shell_id) == 4) {
             shell_id = create(rio_shell, 64, 1, 1, "rio_shell", 0);
             resume(shell_id);

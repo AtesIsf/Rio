@@ -19,6 +19,7 @@ void test_uvm(void);
 void test_uproc(void);
 void test_syscall(void);
 void test_syscall_tail(void);
+void test_heap_tail(void);
 void test_null_proc(void);
 void test_kprint(void);
 void test_hunter(void);

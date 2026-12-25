@@ -109,6 +109,10 @@ status_code free_page_table(pte_t *root);
 [[nodiscard]]
 pte_t *pte_walk(pte_t *page_table_root, byte *virt_addr, bool alloc);
 
+status_code demand_page(byte *cause_addr);
+
+byte *grow_heap(pte_t *root, int64 increment);
+
 [[nodiscard]]
 status_code map_pages(pte_t *page_table_root, byte *src, byte *dest,
                       uint64 n_pages, uint64 flags);

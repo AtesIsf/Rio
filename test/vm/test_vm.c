@@ -220,6 +220,43 @@ static void free_table(void) {
     kfree(leaf, 1);
 }
 
+static void grow_heap_contract(void) {
+    struct ProcessTableEntry *p = &g_process_table[curr_pid];
+    pte_t *r = p->page_table_root;
+    int32 saved = p->n_heap_pages;
+
+    p->n_heap_pages = 1;
+    bool units = grow_heap(r, 1) != nullptr && p->n_heap_pages == 2
+              && grow_heap(r, PAGE_SIZE) != nullptr && p->n_heap_pages == 3;
+    p->n_heap_pages = saved;
+    CHECK("grow_heap_units_are_pages", units);
+
+    p->n_heap_pages = 1;
+    bool zero = grow_heap(r, 0) != nullptr && p->n_heap_pages == 1;
+    p->n_heap_pages = saved;
+    CHECK("grow_heap_zero_noop", zero);
+
+    p->n_heap_pages = 2;
+    bool shrink = grow_heap(r, -(int64) PAGE_SIZE) != nullptr
+               && p->n_heap_pages == 1;
+    p->n_heap_pages = saved;
+    CHECK("grow_heap_shrink_valid", shrink);
+
+    p->n_heap_pages = 1;
+    bool under = grow_heap(r, -(int64) (2 * PAGE_SIZE)) == nullptr
+              && p->n_heap_pages == 1
+              && grow_heap(r, INT64_MIN) == nullptr
+              && p->n_heap_pages == 1;
+    p->n_heap_pages = saved;
+    CHECK("grow_heap_rejects_underflow", under);
+
+    p->n_heap_pages = 1;
+    int64 huge = ((int64) INT32_MAX) * (int64) PAGE_SIZE;
+    bool over = grow_heap(r, huge) == nullptr && p->n_heap_pages == 1;
+    p->n_heap_pages = saved;
+    CHECK("grow_heap_rejects_overflow", over);
+}
+
 void test_vm(void) {
     satp_mode();
     kernel_wx();
@@ -232,9 +269,11 @@ void test_vm(void) {
     map_exact();
     user_image_layout();
     free_table();
+    grow_heap_contract();
 }
 
 void test_uvm(void) {
+    uint64 base = used_page_count();
     pid a = create(noop, true, 10, 2, 1, "ua", 0);
     pid b = create(noop, true, 10, 2, 1, "ub", 0);
     CHECK("create_user_proc", validpid(a) && validpid(b));
@@ -301,5 +340,16 @@ void test_uvm(void) {
     bool fp_freed = kfree(fp, 1) == ERR;
     CHECK("kill_user_proc_frees_kstack_and_frame",
           tf_walked && tf_freed && ks_freed && fp_freed);
+    uint64 krw = PTE_R | PTE_W;
+    byte *ram1 = (byte *) RAM_END - 2 * PAGE_SIZE;
+    byte *ram2 = (byte *) RAM_END - PAGE_SIZE;
+    CHECK("uvm_kill_keeps_kernel_mappings",
+          maps_to(kernel_page_table, usable_pages_start,
+                  usable_pages_start, krw)
+          && maps_to(kernel_page_table, ram1, ram1, krw)
+          && maps_to(kernel_page_table, ram2, ram2, krw));
+    CHECK("uvm_kill_frees_stack_and_heap",
+          kfree(stk, 2) == ERR && kfree(hp, 1) == ERR);
     kill(b);
+    CHECK("uvm_kill_restores_used_pages", used_page_count() == base);
 }

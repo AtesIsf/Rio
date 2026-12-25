@@ -58,6 +58,8 @@ process init(void) {
     test_null_proc(); // may hang
     kputs("  [RUN] U-mode create() with 1 arg (a panic here is a defect)");
     test_syscall_tail(); // last: may panic
+    kputs("  [RUN] U-mode heap/demand-paging tail (may hang or panic)");
+    test_heap_tail();
 
     *FINISHER = g_fail ? FINISH_FAIL : FINISH_PASS;
     while (true);
