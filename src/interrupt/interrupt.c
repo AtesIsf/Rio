@@ -269,10 +269,12 @@ status_code handler_syscall() {
             break;
 
         case SYS_GETMEM:
-            result = ERR;
+            result = grow_heap(g_process_table[curr_pid].page_table_root,
+                                frame->a1);
             break;
         case SYS_FREEMEM:
-            result = ERR;
+            result = grow_heap(g_process_table[curr_pid].page_table_root,
+                                -frame->a1);
             break;
         case SYS_MEMUSAGE:
             result = used_page_count();
