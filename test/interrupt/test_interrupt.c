@@ -64,8 +64,7 @@ static void irq_table_wired(void) {
     CHECK("irq_table_wired",
           t[IRQ_UNKNOWN] == nullptr &&
           t[IRQ_CLOCK] == (void *) handler_clock &&
-          t[IRQ_LOAD_FAULT] == (void *) handler_load_fault &&
-          t[IRQ_STORE_FAULT] == (void *) handler_store_fault &&
+          t[IRQ_PAGE_FAULT] == (void *) handler_page_fault &&
           t[IRQ_SYSCALL] == (void *) handler_syscall);
 }
 
@@ -80,7 +79,7 @@ static void get_irq_pf_codes(void) {
     interrupt_restore(m);
 
     CHECK("get_irq_pf_codes",
-          ld == IRQ_LOAD_FAULT && st == IRQ_STORE_FAULT);
+          ld == IRQ_PAGE_FAULT && st == IRQ_PAGE_FAULT);
 }
 
 void test_interrupt(void) {

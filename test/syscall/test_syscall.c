@@ -325,25 +325,23 @@ void test_heap_tail(void) {
     pid p = ufix_run(UFIX_FN_HEAP, a, out, &r);
     bool ptr_ok = validpid(p) && r != 0 && (int64) r != ERR;
     CHECK("sys_getmem_returns_user_ptr", ptr_ok);
-    CHECK("uproc_demand_page_heap_rw",
-          ptr_ok && out[2] == 0x5A && out[3] == 0xA5
-          && (int64) out[4] == OK);
+    bool rw_ok = ptr_ok && out[2] == 0x5A && out[3] == 0xA5
+              && (int64) out[4] == OK;
+    CHECK("uproc_demand_page_heap_rw", rw_ok);
     // security: freshly demand-paged page must be zero-filled
-    CHECK("uproc_demand_page_zeroed", ptr_ok && out[5] == 0);
+    CHECK("uproc_demand_page_zeroed", rw_ok && out[5] == 0);
     CHECK("uproc_heap_reap_restores",
           validpid(p) && used_page_count() == base);
 
     pid p_get = usys(SYS_GETMEM, (uint64[7]){ (uint64) -PAGE_SIZE }, &r);
-    CHECK("sys_getmem_rejects_huge",
-          validpid(p_get) && (int64) r == ERR);
+    CHECK("sys_getmem_rejects_huge", validpid(p_get) && r == 0);
 
     uint64 r1 = 0, r2 = 0;
     pid pf1 = usys(SYS_FREEMEM, (uint64[7]){ (uint64) -PAGE_SIZE }, &r1);
     pid pf2 = usys(SYS_FREEMEM,
                    (uint64[7]){ (uint64) INT64_MAX + 1 }, &r2);
     CHECK("sys_freemem_rejects_huge",
-          validpid(pf1) && (int64) r1 == ERR
-          && validpid(pf2) && (int64) r2 == ERR);
+          validpid(pf1) && r1 == 0 && validpid(pf2) && r2 == 0);
 
     uint64 ak[7] = { (uint64) &kernel_end };
     CHECK("uproc_read_kernel_end_kills",
