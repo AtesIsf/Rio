@@ -1,5 +1,6 @@
 #include <user/riostd.h>
 #include <user/shell.h>
+#include <user/chud.h>
 
 // bold bright theme cyan (ANSI 96), and back to the default color
 static constexpr char CYAN[] = "\033[0;1;96m";
@@ -18,6 +19,7 @@ static status_code (*cmds[])(const byte *) = {
     cmd_fetch,
     cmd_kill,
     cmd_spawn,
+    cmd_chud,
 };
 
 process rio_shell() {
@@ -59,6 +61,7 @@ uint32 decode_cmd(const byte *buf) {
         return 0;
     }
 
+    // I gotta implement better parsing at some point
     if (strncmp((const char *) buf, "?", 1) == 0) return 1;
     if (strncmp((const char *) buf, "exit", 4) == 0) return 2;
     if (strncmp((const char *) buf, "proclist", 8) == 0) return 3;
@@ -70,6 +73,7 @@ uint32 decode_cmd(const byte *buf) {
     if (strncmp((const char *) buf, "fetch", 5) == 0) return 9;
     if (strncmp((const char *) buf, "kill", 4) == 0) return 10;
     if (strncmp((const char *) buf, "spawn", 5) == 0) return 11;
+    if (strncmp((const char *) buf, "chud", 4) == 0) return 12;
     
     return 0;
 }
@@ -87,6 +91,7 @@ status_code cmd_help(const byte *) {
     printf("\tgetpid:       Prints the curr process id\n");
     printf("\tkill <pid>:   Kills the given <pid>\n");
     printf("\tspawn <n>:    Spawn a useless process with priority <n>\n");
+    printf("\tchud:         Run the chud process\n");
     printf("\tsleep <ms>:   Sleeps for <ms> milliseconds\n");
     printf("\tclear:        Clears the screen\n");
     printf("\techo <msg>:   Echoes the given text <msg>\n");
@@ -237,5 +242,9 @@ status_code cmd_spawn(const byte *buf) {
     const char *str = (const char *) &buf[6];
     int32 priority = atoi(str);
     return resume(create(foo, priority, 1, 1, "foo", 0));
+}
+
+status_code cmd_chud(const byte *) {
+    return resume(create(chud, 64, 1, 1, "chud", 0));
 }
 
