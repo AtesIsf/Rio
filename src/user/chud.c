@@ -11,7 +11,7 @@ process chud() {
 
     byte *new_start = get_mem(2000); // should give one page
     *(uint64 *) (new_start + 128) = (uint64) 0xdeadbeef;
-    printf("\n[CHUD] New start: 0x%p, wrote some data to 0x%p...\n>>> ",
+    printf("\n[CHUD] New start: %p, wrote some data to %p...\n>>> ",
             new_start, new_start + 128);
 
     sleep(10'000);
