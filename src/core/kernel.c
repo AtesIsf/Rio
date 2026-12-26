@@ -33,5 +33,7 @@ void __kentry(void) {
     resume(kmain_id);
 
     // this basically also becomes the NULL process
-    while (true);
+    while (true) {
+        __asm__ volatile("wfi"); // low power mode until interrupt
+    }
 }
