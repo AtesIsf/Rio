@@ -256,27 +256,27 @@ status_code unmap_pages(pte_t *table, byte *addr, uint64 n_pages, bool free) {
 }
 
 /**
- * Maps n_pages virtual pages starting from src to n_pages physical pages
- * starting from dest. The flags for that page should be passed in flags.
+ * Maps n_pages virtual pages starting from virt to n_pages physical pages
+ * starting from phys. The flags for that page should be passed in flags.
  * The root of the page table in question should be passed. If there is any
  * error, the function returns ERR. Returns OK on success.
  *
- * The src and dest must be PAGE_SIZE aligned
+ * The virt and phys must be PAGE_SIZE aligned
  */
 
-status_code map_pages(pte_t *page_table_root, byte *src, byte *dest, 
+status_code map_pages(pte_t *page_table_root, byte *virt, byte *phys, 
                       uint64 n_pages, uint64 flags) {
     uint64 buf_for_ckd;
-    if (page_table_root == nullptr || src == nullptr || dest == nullptr
-        || (uint64) src % PAGE_SIZE != 0
-        || (uint64) dest % PAGE_SIZE != 0
+    if (page_table_root == nullptr || virt == nullptr || phys == nullptr
+        || (uint64) virt % PAGE_SIZE != 0
+        || (uint64) phys % PAGE_SIZE != 0
         || ckd_mul(&buf_for_ckd, n_pages, PAGE_SIZE)
         || ckd_add(&buf_for_ckd, buf_for_ckd, (uint64) usable_pages_start) ) {
         return ERR;
     }
 
-    uint64 va = (uint64) src;
-    uint64 pa = (uint64) dest;
+    uint64 va = (uint64) virt;
+    uint64 pa = (uint64) phys;
 
     uint64 bytes;
     bool overflows = ckd_mul(&bytes, n_pages, PAGE_SIZE);
