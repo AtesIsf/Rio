@@ -15,6 +15,7 @@
 #include <kernel/ktypes.h>
 #include <kernel/lobby.h>
 #include <kernel/memory.h>
+#include <kernel/migration.h>
 #include <kernel/panic.h>
 #include <kernel/process.h>
 #include <kernel/kread.h>
