@@ -433,21 +433,17 @@ status_code vmemcpy(pte_t *root, byte *dest, byte *src, uint64 n_pages) {
         return ERR;
     }
 
-    byte *curr_src = src;
-    byte *curr_dest = dest;
     for (uint64 i = 0; i < n_pages; i++) {
-        curr_src = src + i * PAGE_SIZE;
-        curr_dest = dest + i * PAGE_SIZE;
-
-        uint64 src_flags = PTE_FLAGS(PA2PTE(curr_src));
-        uint64 dest_flags = PTE_FLAGS(PA2PTE(curr_dest));
-
-        if ((src_flags & PTE_V) == false || (dest_flags & PTE_V) == false) {
+        pte_t *pte_src = pte_walk(root, (byte *) src + i * PAGE_SIZE, false);
+        pte_t *pte_dest = pte_walk(root, (byte *) dest + i * PAGE_SIZE, false);
+        if (pte_src == nullptr || pte_dest == nullptr
+            || (*pte_src & PTE_V) == false || (*pte_dest & PTE_V) == false) {
             interrupt_restore(mask);
             return ERR;
         }
 
-        kmemcpy(curr_dest, curr_src, PAGE_SIZE);
+        kmemcpy((byte *) PTE2PA(*pte_dest),
+                (byte *) PTE2PA(*pte_src), PAGE_SIZE);
     }
 
     interrupt_restore(mask);

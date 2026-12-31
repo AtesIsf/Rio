@@ -14,7 +14,7 @@
 status_code migrate_pages(byte *va, uint32 n_pages) {
     uint64 bytes = (uint64) n_pages * PAGE_SIZE;
     if (va == nullptr || (uint64) va >= MAX_VIRT_ADDR
-                  || n_pages <= 0 || MAX_VIRT_ADDR - (uint64) bytes < bytes) {
+                  || n_pages <= 0 || MAX_VIRT_ADDR - (uint64) va < bytes) {
         return ERR;
     }
 
@@ -29,7 +29,6 @@ status_code migrate_pages(byte *va, uint32 n_pages) {
         }
     }
 
-    byte *pa = (byte *) PAGE_ROUND_DOWN(PTE2PA(*pte));
     // even if the next n_pages are allocated, the record doesn't display
     // ownership. So, for now, I will not check the next n_pages and will
     // merely copy them to the new n_pages -> unmap should throw anyway
@@ -46,7 +45,7 @@ status_code migrate_pages(byte *va, uint32 n_pages) {
     // bug: there is no guarantee the pages are contiguous anymore!!!
     // imagine 2 consecutive migrate_pages calls!!!
     // kmemcpy(new_pages, pa, n_pages * PAGE_SIZE);
-    vmemcpy(proc->page_table_root, new_pages, pa, n_pages);
+    vmemcpy(proc->page_table_root, new_pages, va, n_pages);
 
     // would need a fence here for multiple cores
 
