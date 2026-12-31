@@ -114,7 +114,7 @@ status_code demand_page(byte *cause_addr);
 byte *grow_heap(pte_t *root, int64 increment);
 
 [[nodiscard]]
-status_code map_pages(pte_t *page_table_root, byte *src, byte *dest,
+status_code map_pages(pte_t *page_table_root, byte *virt, byte *phys,
                       uint64 n_pages, uint64 flags);
 
 [[nodiscard]]
