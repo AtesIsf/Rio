@@ -8,7 +8,7 @@
 // constants
 
 #ifndef N_PROCS
-#define N_PROCS (64)
+#define N_PROCS (1024)
 #endif
 
 // always set to the current process's id

@@ -11,10 +11,6 @@ struct SchedQueueEntry {
     pid prev;
 };
 
-#ifndef N_PROCS
-#define N_PROCS (64)
-#endif
-
 extern struct SchedQueueEntry g_sched_queue[N_PROCS + 2];
 
 static constexpr pid SCHED_QUEUE_HEAD = N_PROCS + 1;
