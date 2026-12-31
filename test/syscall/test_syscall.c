@@ -15,6 +15,9 @@ alignas(4096) static const char leak[] = "  [LEAK] kernel page via write\n";
 #define NAME ((uint64) &g_ufix_data[UFIX_NAME])
 #define STATE(p) (g_process_table[p].state)
 
+static pid ufix_run(enum ufix_slot fn, const uint64 a[7],
+                    uint64 out[7], uint64 *r);
+
 static struct TrapFrame *frame(pid p) {
     return (struct TrapFrame *) g_process_table[p].data.trap_frame_page;
 }
@@ -273,6 +276,48 @@ static void uptime_reads_time(void) {
           validpid(p) && t0 <= r && r <= read_time());
 }
 
+static void migrate_rejects_non_user_va(void) {
+    uint64 base = used_page_count(), r = 0;
+    pid p = usys(SYS_MIGRATE, (uint64[7]){ TRAP_FRAME_ADDR, 1 }, &r);
+
+    CHECK("sys_migrate_rejects_non_user_va",
+          validpid(p) && (int64) r == ERR && used_page_count() == base);
+}
+
+static void migrate_rejects_wide_n_pages(void) {
+    uint64 r = 0;
+    uint64 a[7] = { (uint64) &udata_end, (1UL << 32) | 1 };
+    pid p = usys(SYS_MIGRATE, a, &r);
+
+    CHECK("sys_migrate_rejects_wide_n_pages",
+          validpid(p) && (int64) r == ERR);
+}
+
+static void migrate_image_reap_restores(void) {
+    uint64 base = used_page_count(), r = 0;
+    pid p = usys(SYS_MIGRATE, (uint64[7]){ (uint64) &utext_start, 1 }, &r);
+
+    CHECK("sys_migrate_image_reap_restores",
+          validpid(p) && used_page_count() == base);
+}
+
+static void migrate_wrapper_contract(void) {
+    uint64 r = 0, out[7] = {};
+    uint64 a1[7] = { 0, 1, 0 };
+    pid p1 = ufix_run(UFIX_FN_MIG, a1, nullptr, &r);
+    CHECK("migrate_null_returns_err", validpid(p1) && (int64) r == ERR);
+
+    uint64 a2[7] = { (uint64) &udata_end + 128, 1, 1 };
+    pid p2 = ufix_run(UFIX_FN_MIG, a2, out, &r);
+    CHECK("migrate_unaligned_preserves_data",
+          validpid(p2) && (int64) r == OK && out[3] == 0x5A5A'A5A5);
+
+    uint64 a3[7] = { (uint64) &udata_end + 128, 2, 0 };
+    pid p3 = ufix_run(UFIX_FN_MIG, a3, nullptr, &r);
+    CHECK("migrate_partial_unmapped_err",
+          validpid(p3) && (int64) r == ERR);
+}
+
 void test_syscall(void) {
     getpid_returns_caller();
     bad_codes_return_err();
@@ -291,6 +336,10 @@ void test_syscall(void) {
     create_args_no_kernel_read();
     memusage_is_used_pages();
     uptime_reads_time();
+    migrate_rejects_non_user_va();
+    migrate_rejects_wide_n_pages();
+    migrate_image_reap_restores();
+    migrate_wrapper_contract();
 }
 
 // +50 panic: the kernel must read a user-VA arg through the user's table

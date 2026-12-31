@@ -305,6 +305,47 @@ static void kernel_proc_page(void) {
     CHECK("migrate_kernel_proc_page", ok);
 }
 
+static void preserves_mixed_flags(void) {
+    pte_t *root = new_proc_root();
+    byte *va = (byte *) VIRT_USER_BASE;
+    byte *p0 = kalloc(1);
+    byte *p1 = kalloc(1);
+    if (p0 != nullptr) {
+        fill_pat(p0, 0x24);
+    }
+    if (p1 != nullptr) {
+        fill_pat(p1, 0x42);
+    }
+    bool ok = root != nullptr && p0 != nullptr && p1 != nullptr
+           && map_pages(root, va, p0, 1, RX_U) == OK
+           && map_pages(root, va + PAGE_SIZE, p1, 1, RW_U) == OK;
+
+    pte_t *saved = g_process_table[curr_pid].page_table_root;
+    intmask mask = interrupt_save();
+    g_process_table[curr_pid].page_table_root = root;
+
+    uint64 base = used_page_count();
+    status_code r = migrate_pages(va, 2);
+    pte_t *q0 = pte_walk(root, va, false);
+    pte_t *q1 = pte_walk(root, va + PAGE_SIZE, false);
+    byte *np0 = q0 != nullptr ? (byte *) PTE2PA(*q0) : nullptr;
+    byte *np1 = q1 != nullptr ? (byte *) PTE2PA(*q1) : nullptr;
+
+    ok &= r == OK && np0 != nullptr && in_usable_ram(np0) && np0 != p0;
+    ok &= np1 == np0 + PAGE_SIZE && check_pat(np0, 0x24)
+       && check_pat(np1, 0x42);
+    ok &= q0 != nullptr && (PTE_FLAGS(*q0) & FL_MASK) == (RX_U | PTE_V);
+    ok &= q1 != nullptr && (PTE_FLAGS(*q1) & FL_MASK) == (RW_U | PTE_V);
+    ok &= kfree(p0, 1) == ERR && kfree(p1, 1) == ERR
+       && used_page_count() == base;
+
+    g_process_table[curr_pid].page_table_root = saved;
+    interrupt_restore(mask);
+    (void) unmap_pages(root, va, 2, true);
+    (void) free_page_table(root);
+    CHECK("migrate_preserves_mixed_flags", ok);
+}
+
 void test_migration(void) {
     reject_bad_args();
 }
@@ -317,4 +358,5 @@ void test_migration_tail(void) {
     reject_partial_unmapped();
     range_past_max_va_atomic();
     kernel_proc_page();
+    preserves_mixed_flags();
 }

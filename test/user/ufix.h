@@ -11,6 +11,7 @@ enum ufix_slot {
     UFIX_FN_TIME,           // &ufix_time (static: published here)
     UFIX_FN_HEAP,           // &ufix_heap
     UFIX_FN_PEEK,           // &ufix_peek
+    UFIX_FN_MIG,            // &ufix_mig
     UFIX_N,
 };
 #endif

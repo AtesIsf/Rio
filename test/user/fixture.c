@@ -10,6 +10,7 @@ static void ufix_sys(void);
 static void ufix_time(void);
 static void ufix_heap(void);
 static void ufix_peek(void);
+static void ufix_mig(void);
 // .udata; RET keeps its seed unless the syscall returned (the seed is
 // never a sid, so the kernel-side sem_free cleanup stays harmless)
 uint64 g_ufix_data[UFIX_N] = {
@@ -17,6 +18,7 @@ uint64 g_ufix_data[UFIX_N] = {
     [UFIX_FN_TIME] = (uint64) ufix_time,
     [UFIX_FN_HEAP] = (uint64) ufix_heap,
     [UFIX_FN_PEEK] = (uint64) ufix_peek,
+    [UFIX_FN_MIG] = (uint64) ufix_mig,
     [UFIX_RET] = 0xDEAD'BEEF,
 };
 const char g_ufix_ro[] = "rio user rodata";       // .urodata
@@ -55,4 +57,15 @@ static void ufix_heap(void) {
 static void ufix_peek(void) {
     uint64 *d = g_ufix_data;
     d[UFIX_RET] = *(volatile uint64 *) d[UFIX_A1];
+}
+
+static void ufix_mig(void) {
+    uint64 *d = g_ufix_data;
+    byte *p = (byte *) d[UFIX_A1];
+    uint64 n = d[UFIX_A1 + 1], mark = d[UFIX_A1 + 2];
+    if (mark != 0) {
+        *(volatile uint64 *) p = 0x5A5A'A5A5;
+    }
+    d[UFIX_RET] = (uint64) migrate(p, n);
+    d[UFIX_A1 + 3] = mark != 0 ? *(volatile uint64 *) p : 0;
 }
