@@ -31,4 +31,6 @@ status_code cmd_spawn(const byte *);
 
 status_code cmd_chud(const byte *);
 
+status_code cmd_swarm(const byte *);
+
 #endif

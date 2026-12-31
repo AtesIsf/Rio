@@ -1,6 +1,7 @@
 #include <user/riostd.h>
 #include <user/shell.h>
 #include <user/chud.h>
+#include <user/swarm.h>
 
 // bold bright theme cyan (ANSI 96), and back to the default color
 static constexpr char CYAN[] = "\033[0;1;96m";
@@ -20,6 +21,7 @@ static status_code (*cmds[])(const byte *) = {
     cmd_kill,
     cmd_spawn,
     cmd_chud,
+    cmd_swarm,
 };
 
 process rio_shell() {
@@ -74,6 +76,7 @@ uint32 decode_cmd(const byte *buf) {
     if (strncmp((const char *) buf, "kill", 4) == 0) return 10;
     if (strncmp((const char *) buf, "spawn", 5) == 0) return 11;
     if (strncmp((const char *) buf, "chud", 4) == 0) return 12;
+    if (strncmp((const char *) buf, "swarm", 5) == 0) return 13;
     
     return 0;
 }
@@ -92,6 +95,7 @@ status_code cmd_help(const byte *) {
     printf("\tkill <pid>:   Kills the given <pid>\n");
     printf("\tspawn <n>:    Spawn a useless process with priority <n>\n");
     printf("\tchud:         Run the chud process\n");
+    printf("\tswarm:        Run the swarm (memory stress test) process\n");
     printf("\tsleep <ms>:   Sleeps for <ms> milliseconds\n");
     printf("\tclear:        Clears the screen\n");
     printf("\techo <msg>:   Echoes the given text <msg>\n");
@@ -246,5 +250,9 @@ status_code cmd_spawn(const byte *buf) {
 
 status_code cmd_chud(const byte *) {
     return resume(create(chud, 64, 1, 1, "chud", 0));
+}
+
+status_code cmd_swarm(const byte *) {
+    return resume(create(swarm, 64, 1, 1, "swarm", 0));
 }
 
