@@ -72,7 +72,7 @@ static inline bool valid_syscall(enum SyscallCode code) {
 
 typedef uint64 intmask;
 typedef uint64 pte_t;
-typedef status_code syscall;
+typedef int32 syscall;
 
 // type limits
 
