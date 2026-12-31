@@ -59,6 +59,7 @@ enum SyscallCode : uint64 {
     SYS_GETMEM,
     SYS_FREEMEM,
     SYS_MEMUSAGE,
+    SYS_MIGRATE,
 
     SYS_NCODES,
 };

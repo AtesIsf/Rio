@@ -75,6 +75,7 @@ enum SyscallCode : uint64 {
     SYS_GETMEM,
     SYS_FREEMEM,
     SYS_MEMUSAGE,
+    SYS_MIGRATE,
 
     SYS_NCODES,
 };
@@ -122,6 +123,7 @@ status_code free_mem(uint32 bytes);
 uint64 mem_usage();
 status_code memcpy(byte *dest, byte *src, uint64 len);
 status_code memset(byte *dest, byte val, uint64 len);
+status_code migrate(byte *addr, uint64 n_pages);
 
 int32 strncmp(const char *s1, const char *s2, int32 n);
 int32 atoi(const char *str);

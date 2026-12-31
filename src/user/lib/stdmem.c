@@ -49,3 +49,19 @@ status_code memset(byte *dest, byte val, uint64 len) {
     return OK;
 }
 
+/**
+ * Finds the page of the given addr, then migrates n_pages
+ * starting from that page. Returns OK on success and ERR on failure.
+ */
+
+status_code migrate(byte *addr, uint64 n_pages) {
+    if (addr == nullptr) {
+        return ERR;
+    }
+
+    uint64 args[7];
+    args[0] = (uint64) addr;
+    args[1] = n_pages;
+    return syscall(SYS_MIGRATE, args);
+}
+

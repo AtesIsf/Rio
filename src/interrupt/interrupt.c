@@ -278,6 +278,9 @@ status_code handler_syscall() {
         case SYS_MEMUSAGE:
             result = used_page_count();
             break;
+        case SYS_MIGRATE:
+            result = migrate_pages((byte *) frame->a1, frame->a2);
+            break;
 
         default:
             result = ERR;
