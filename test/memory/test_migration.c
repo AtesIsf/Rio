@@ -55,6 +55,7 @@ static bool maps_to_pa(pte_t *root, byte *va, byte *pa, uint64 flags) {
 static void reject_bad_args(void) {
     pte_t *root = new_proc_root();
     pte_t *saved = g_process_table[curr_pid].page_table_root;
+    intmask mask = interrupt_save();
     g_process_table[curr_pid].page_table_root = root;
 
     uint64 base = used_page_count();
@@ -68,6 +69,7 @@ static void reject_bad_args(void) {
     ok &= used_page_count() == base;
 
     g_process_table[curr_pid].page_table_root = saved;
+    interrupt_restore(mask);
     (void) free_page_table(root);
     CHECK("migrate_rejects_bad_args", ok);
 }
@@ -80,6 +82,7 @@ static void reject_invalid_pte(void) {
            && map_pages(root, va, p0, 1, RW_U) == OK;
 
     pte_t *saved = g_process_table[curr_pid].page_table_root;
+    intmask mask = interrupt_save();
     g_process_table[curr_pid].page_table_root = root;
 
     uint64 base = used_page_count();
@@ -90,6 +93,7 @@ static void reject_invalid_pte(void) {
     ok &= used_page_count() == base;
 
     g_process_table[curr_pid].page_table_root = saved;
+    interrupt_restore(mask);
     (void) unmap_pages(root, va, 2, true);
     (void) free_page_table(root);
     CHECK("migrate_rejects_invalid_pte", ok);
@@ -106,6 +110,7 @@ static void reject_unaligned_va(void) {
            && map_pages(root, va, p0, 1, RW_U) == OK;
 
     pte_t *saved = g_process_table[curr_pid].page_table_root;
+    intmask mask = interrupt_save();
     g_process_table[curr_pid].page_table_root = root;
 
     uint64 base = used_page_count();
@@ -114,6 +119,7 @@ static void reject_unaligned_va(void) {
     ok &= check_pat(p0, 0x37) && used_page_count() == base;
 
     g_process_table[curr_pid].page_table_root = saved;
+    interrupt_restore(mask);
     (void) unmap_pages(root, va, 1, true);
     (void) free_page_table(root);
     CHECK("migrate_rejects_unaligned_va", ok);
@@ -136,6 +142,7 @@ static void single_page_copy_and_flags(void) {
     ok &= map_pages(root, va2, p2, 1, RX_U) == OK;
 
     pte_t *saved = g_process_table[curr_pid].page_table_root;
+    intmask mask = interrupt_save();
     g_process_table[curr_pid].page_table_root = root;
 
     uint64 base = used_page_count();
@@ -157,6 +164,7 @@ static void single_page_copy_and_flags(void) {
     ok &= kfree(p2, 1) == ERR && used_page_count() == base;
 
     g_process_table[curr_pid].page_table_root = saved;
+    interrupt_restore(mask);
     (void) unmap_pages(root, va1, 3, true);
     (void) free_page_table(root);
     CHECK("migrate_single_page_copy_and_flags", ok);
@@ -190,6 +198,7 @@ static void noncontig_to_contig(void) {
     }
 
     pte_t *saved = g_process_table[curr_pid].page_table_root;
+    intmask mask = interrupt_save();
     g_process_table[curr_pid].page_table_root = root;
 
     uint64 base = used_page_count();
@@ -211,6 +220,7 @@ static void noncontig_to_contig(void) {
     ok &= s1 != nullptr && check_pat(s1, 0x5A) && kfree(s1, 1) == OK;
 
     g_process_table[curr_pid].page_table_root = saved;
+    interrupt_restore(mask);
     (void) unmap_pages(root, va, 3, true);
     (void) free_page_table(root);
     CHECK("migrate_noncontig_to_contig", ok);
@@ -227,6 +237,7 @@ static void reject_partial_unmapped(void) {
            && map_pages(root, va, p0, 1, RW_U) == OK;
 
     pte_t *saved = g_process_table[curr_pid].page_table_root;
+    intmask mask = interrupt_save();
     g_process_table[curr_pid].page_table_root = root;
 
     uint64 base = used_page_count();
@@ -237,6 +248,7 @@ static void reject_partial_unmapped(void) {
     ok &= used_page_count() == base;
 
     g_process_table[curr_pid].page_table_root = saved;
+    interrupt_restore(mask);
     (void) unmap_pages(root, va, 2, true);
     (void) free_page_table(root);
     CHECK("migrate_rejects_partial_unmapped", ok);
@@ -253,6 +265,7 @@ static void range_past_max_va_atomic(void) {
            && map_pages(root, va, p0, 1, RW_U) == OK;
 
     pte_t *saved = g_process_table[curr_pid].page_table_root;
+    intmask mask = interrupt_save();
     g_process_table[curr_pid].page_table_root = root;
 
     uint64 base = used_page_count();
@@ -261,6 +274,7 @@ static void range_past_max_va_atomic(void) {
     ok &= check_pat(p0, 0x93) && used_page_count() == base;
 
     g_process_table[curr_pid].page_table_root = saved;
+    interrupt_restore(mask);
     (void) unmap_pages(root, va, 1, true);
     (void) free_page_table(root);
     CHECK("migrate_range_past_max_va_atomic", ok);
