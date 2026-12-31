@@ -42,6 +42,7 @@ process init(void) {
     test_hunter(); // after the kernel-thread exits above
     test_memory();
     test_vm();
+    test_migration();
     test_kprint(); // may crash the kernel
     test_uvm();
     test_uproc(); // runs U-mode code: a defect here may panic
@@ -60,6 +61,8 @@ process init(void) {
     test_syscall_tail(); // last: may panic
     kputs("  [RUN] U-mode heap/demand-paging tail (may hang or panic)");
     test_heap_tail();
+    kputs("  [RUN] page migration tail (may panic)");
+    test_migration_tail();
 
     *FINISHER = g_fail ? FINISH_FAIL : FINISH_PASS;
     while (true);

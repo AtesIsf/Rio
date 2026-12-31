@@ -114,11 +114,13 @@ status_code demand_page(byte *cause_addr);
 byte *grow_heap(pte_t *root, int64 increment);
 
 [[nodiscard]]
-status_code map_pages(pte_t *page_table_root, byte *src, byte *dest,
+status_code map_pages(pte_t *page_table_root, byte *virt, byte *phys,
                       uint64 n_pages, uint64 flags);
 
 [[nodiscard]]
 status_code unmap_pages(pte_t *table, byte *addr, uint64 n_pages, bool free);
+
+status_code vmemcpy(pte_t *root, byte *dest, byte *src, uint64 n_pages);
 
 /* macros */
 

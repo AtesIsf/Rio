@@ -168,4 +168,3 @@ syscall kfree(byte *base, int32 n) {
 uint64 used_page_count() {
     return n_used_pages;
 }
-
