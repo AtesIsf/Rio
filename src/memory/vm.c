@@ -420,3 +420,37 @@ byte *grow_heap(pte_t *root, int64 increment) {
     return new_start;
 }
 
+/**
+ * Basically kmemcpy, but does not assume the n_pages are contiguous becuase
+ * there could have been page migrations that mixed this up. Returns OK on
+ * success and ERR on error.
+ */
+
+status_code vmemcpy(pte_t *root, byte *dest, byte *src, uint64 n_pages) {
+    intmask mask = interrupt_save();
+    if (root == nullptr || dest == nullptr || src == nullptr) {
+        interrupt_restore(mask);
+        return ERR;
+    }
+
+    byte *curr_src = src;
+    byte *curr_dest = dest;
+    for (uint64 i = 0; i < n_pages; i++) {
+        curr_src = src + i * PAGE_SIZE;
+        curr_dest = dest + i * PAGE_SIZE;
+
+        uint64 src_flags = PTE_FLAGS(PA2PTE(curr_src));
+        uint64 dest_flags = PTE_FLAGS(PA2PTE(curr_dest));
+
+        if ((src_flags & PTE_V) == false || (dest_flags & PTE_V) == false) {
+            interrupt_restore(mask);
+            return ERR;
+        }
+
+        kmemcpy(curr_dest, curr_src, PAGE_SIZE);
+    }
+
+    interrupt_restore(mask);
+    return OK;
+}
+

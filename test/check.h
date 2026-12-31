@@ -14,6 +14,8 @@ void test_scheduler(void);
 void test_semaphore(void);
 void test_timed(void);
 void test_memory(void);
+void test_migration(void);
+void test_migration_tail(void);
 void test_vm(void);
 void test_uvm(void);
 void test_uproc(void);

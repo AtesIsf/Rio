@@ -120,6 +120,8 @@ status_code map_pages(pte_t *page_table_root, byte *virt, byte *phys,
 [[nodiscard]]
 status_code unmap_pages(pte_t *table, byte *addr, uint64 n_pages, bool free);
 
+status_code vmemcpy(pte_t *root, byte *dest, byte *src, uint64 n_pages);
+
 /* macros */
 
 // indexes the given level for the given virt_addr
