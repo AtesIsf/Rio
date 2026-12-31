@@ -59,8 +59,11 @@ status_code migrate(byte *addr, uint64 n_pages) {
         return ERR;
     }
 
+    // 4096 -> page size
+    uint64 aligned_addr = (uint64) addr - ((uint64) addr % 4096);
+
     uint64 args[7];
-    args[0] = (uint64) addr;
+    args[0] = aligned_addr;
     args[1] = n_pages;
     return syscall(SYS_MIGRATE, args);
 }

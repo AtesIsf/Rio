@@ -5,18 +5,16 @@
  */
 
 process chud() {
-    printf("\n[CHUD] 10s sleep, demand paging, and another 10s sleep...\n>>> ");
+    uint64 *heap = (uint64 *) get_mem(4096 * 10);
+    heap[1763] = 0xdeadbeef;
 
-    sleep(10'000);
+    status_code result = migrate((byte *) &heap[1763], 1);
 
-    byte *new_start = get_mem(2000); // should give one page
-    *(uint64 *) (new_start + 128) = (uint64) 0xdeadbeef;
-    printf("\n[CHUD] New start: %p, wrote some data to %p...\n>>> ",
-            new_start, new_start + 128);
+    if (result == OK) {
+        printf("\n\n[CHUD] migration successful\n>>> ");
+    } else {
+        printf("\n\n[CHUD] migration failed\n>>> ");
+    }
 
-    sleep(10'000);
-
-    printf("\n[CHUD] Exiting...\n>>> ");
-
-    return OK;
+    return result;
 }
