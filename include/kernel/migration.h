@@ -3,6 +3,6 @@
 
 #include <kernel/ktypes.h>
 
-status_code migrate_pages(byte *va, uint32 n_pages);
+status_code migrate_pages(byte *va, uint64 n_pages);
 
 #endif

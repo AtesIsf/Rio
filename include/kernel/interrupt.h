@@ -53,6 +53,8 @@ pid handle_syscreate(struct TrapFrame *frame);
 
 void handle_syslistprocs();
 
+status_code handle_migration(byte *va, uint64 n_pages);
+
 /* inline functions from here */
 
 /**

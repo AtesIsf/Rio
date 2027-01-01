@@ -279,7 +279,7 @@ status_code handler_syscall() {
             result = used_page_count();
             break;
         case SYS_MIGRATE:
-            result = migrate_pages((byte *) frame->a1, frame->a2);
+            result = handle_migration((byte *) frame->a1, frame->a2);
             break;
 
         default:
@@ -349,4 +349,26 @@ void handle_syslistprocs() {
         kprintf("\tPID %d:\t%s\n", i, proc->name);
     }
     kputs("");
+}
+
+status_code handle_migration(byte *va, uint64 n_pages) {
+    if (va == nullptr || va < &udata_end || va >= (byte *) MAX_VIRT_ADDR
+                      || MAX_VIRT_ADDR - (uint64) va < n_pages * PAGE_SIZE
+                      || n_pages == 0) {
+        return ERR;
+    }
+
+    status_code result = OK;
+
+    struct ProcessTableEntry *proc = &g_process_table[curr_pid];
+    for (uint64 i = 0; i < n_pages; i++) {
+        pte_t *curr = pte_walk(proc->page_table_root,
+                               (byte *) va + i * PAGE_SIZE, false);
+        if (curr == nullptr || (*curr & (PTE_V | PTE_U)) != (PTE_V | PTE_U)) {
+            result = ERR;
+            break;
+        }
+    }
+
+    return result == OK ? OK : migrate_pages(va, n_pages);
 }

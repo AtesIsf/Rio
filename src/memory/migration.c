@@ -11,8 +11,8 @@
  * and ERR on error.
  */
 
-status_code migrate_pages(byte *va, uint32 n_pages) {
-    uint64 bytes = (uint64) n_pages * PAGE_SIZE;
+status_code migrate_pages(byte *va, uint64 n_pages) {
+    uint64 bytes = n_pages * PAGE_SIZE;
     if (va == nullptr || (uint64) va >= MAX_VIRT_ADDR
                   || n_pages <= 0 || MAX_VIRT_ADDR - (uint64) va < bytes) {
         return ERR;
@@ -21,7 +21,7 @@ status_code migrate_pages(byte *va, uint32 n_pages) {
     struct ProcessTableEntry *proc = &g_process_table[curr_pid];
     pte_t *pte = pte_walk(proc->page_table_root, va, false);
     // check validity for all pages to be accessed
-    for (uint32 i = 0; i < n_pages; i++) {
+    for (uint64 i = 0; i < n_pages; i++) {
         byte *curr_va = va + (uint64) i * PAGE_SIZE;
         pte_t *curr_pte = pte_walk(proc->page_table_root, curr_va, false);
         if (curr_pte == nullptr || (*curr_pte & PTE_V) == 0) {
